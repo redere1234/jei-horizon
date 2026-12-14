@@ -1,6 +1,6 @@
 //! Item subtypes JEI lists one by one (an enchanted book per enchantment and level, a potion,
 //! splash potion, lingering potion and tipped arrow per potion, goat horns, paintings,
-//! suspicious stews, ominous bottles and firework rockets per flight), with no game calls.
+//! ominous bottles and firework rockets per flight), with no game calls.
 //!
 //! A subtype is the item plus a component patch written as SNBT (`{"minecraft:potion_contents":
 //! {potion:"minecraft:swiftness"}}`). The same text names it everywhere: the list, the recipes
@@ -8,20 +8,6 @@
 
 /// The items that take a potion.
 pub const POTION_ITEMS: [&str; 4] = ["minecraft:potion", "minecraft:splash_potion", "minecraft:lingering_potion", "minecraft:tipped_arrow"];
-
-/// Vanilla's suspicious stew effects (flower → effect, ticks), one stew per distinct effect.
-pub const STEW_EFFECTS: &[(&str, &str, u32)] = &[
-    ("minecraft:allium", "minecraft:fire_resistance", 80),
-    ("minecraft:azure_bluet", "minecraft:blindness", 160),
-    ("minecraft:blue_orchid", "minecraft:saturation", 7),
-    ("minecraft:cornflower", "minecraft:jump_boost", 120),
-    ("minecraft:lily_of_the_valley", "minecraft:poison", 240),
-    ("minecraft:oxeye_daisy", "minecraft:regeneration", 160),
-    ("minecraft:poppy", "minecraft:night_vision", 100),
-    ("minecraft:red_tulip", "minecraft:weakness", 180),
-    ("minecraft:wither_rose", "minecraft:wither", 160),
-    ("minecraft:closed_eyeblossom", "minecraft:nausea", 140),
-];
 
 pub fn enchanted_book(ench: &str, level: u32) -> String {
     format!(r#"{{"minecraft:stored_enchantments":{{"{ench}":{level}}}}}"#)
@@ -44,9 +30,6 @@ pub fn ominous_bottle(amplifier: u32) -> String {
 }
 pub fn firework(flight: u32) -> String {
     format!(r#"{{"minecraft:fireworks":{{flight_duration:{flight}b}}}}"#)
-}
-pub fn stew(effect: &str, ticks: u32) -> String {
-    format!(r#"{{"minecraft:suspicious_stew_effects":[{{id:"{effect}",duration:{ticks}}}]}}"#)
 }
 
 /// A whole stack as SNBT, for `item_from_snbt`.
@@ -122,16 +105,6 @@ pub fn variants(item: &str, src: &Sources) -> Vec<Variant> {
         "minecraft:painting" => src.paintings.iter().map(|p| v(painting(p))).collect(),
         "minecraft:ominous_bottle" => (0..5).map(|a| v(ominous_bottle(a))).collect(),
         "minecraft:firework_rocket" => (1..=3).map(|f| v(firework(f))).collect(),
-        "minecraft:suspicious_stew" => {
-            let mut out: Vec<Variant> = Vec::new();
-            for (_, e, t) in STEW_EFFECTS {
-                let c = stew(e, *t);
-                if !out.iter().any(|x| x.components == c) {
-                    out.push(v(c));
-                }
-            }
-            out
-        }
         _ => Vec::new(),
     }
 }
@@ -163,7 +136,7 @@ mod tests {
         assert_eq!(variants("minecraft:painting", &s).len(), 2);
         assert_eq!(variants("minecraft:ominous_bottle", &s).len(), 5);
         assert_eq!(variants("minecraft:firework_rocket", &s)[2].components, r#"{"minecraft:fireworks":{flight_duration:3b}}"#);
-        assert_eq!(variants("minecraft:suspicious_stew", &s).len(), STEW_EFFECTS.len());
+        assert!(variants("minecraft:suspicious_stew", &s).is_empty(), "no stew table ships");
         assert!(variants("minecraft:stone", &s).is_empty());
     }
 

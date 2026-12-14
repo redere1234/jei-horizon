@@ -6,7 +6,6 @@ use std::collections::{HashMap, HashSet};
 
 use mod_api::*;
 
-use crate::brewing;
 use crate::subtypes;
 
 /// The text of a tooltip element, None for an image. A macro: the SDK's `fits` scan reads a
@@ -353,10 +352,6 @@ pub struct Lazy {
     tag_names: HashSet<String>,
     tag_names_ready: bool,
     tag_scan: (usize, usize),
-    potions: HashMap<(String, String), Option<Disp>>,
-    brews: Option<Vec<brewing::Brew>>,
-    brew_pos: usize,
-    brew_ids: Option<HashSet<String>>,
     materials: Option<Vec<(String, ItemKey)>>,
     /// Entries (by index) that take damage, found a slice at a time.
     damageable: Vec<usize>,
@@ -445,8 +440,8 @@ impl RecipeIndex {
     }
 
     /// Everything a lookup of `key` (id `id`) reads: the recipes naming it as a result or an
-    /// ingredient, its own anvil, information, fuel, composting and Item Tags pages, the brewing
-    /// stand's when it brews, the enchanted books' on the anvil, and the repairs it is a
+    /// ingredient, its own anvil, information, fuel, composting and Item Tags pages,
+    /// the enchanted books' on the anvil, and the repairs it is a
     /// material of. True once complete; false at `deadline`, to be called again.
     pub fn ensure_key(&mut self, host: &dyn ClientHost, reg: &Registry, items: &[Entry], key: ItemKey, id: &str, deadline: u64) -> bool {
         if self.lazy.keys_done.contains(&key) {
@@ -497,10 +492,6 @@ impl RecipeIndex {
             }
             self.item_extras(&mut clk, reg, items, key);
             self.lazy.key_extra_done.insert(key);
-        }
-        // The brewing stand: every brew, when this item takes part in one.
-        if self.brews_name(id) && !self.ensure_brewing(&mut clk, reg) {
-            return false;
         }
         // The anvil: books combined, for an enchanted book.
         if id == "minecraft:enchanted_book" && !self.ensure_books(&mut clk, reg) {
@@ -652,71 +643,6 @@ impl RecipeIndex {
         true
     }
 
-    fn brews_name(&mut self, id: &str) -> bool {
-        let set = self.lazy.brew_ids.get_or_insert_with(|| {
-            let full = |s: &str| if s.contains(':') { s.to_string() } else { format!("minecraft:{s}") };
-            let mut set = HashSet::new();
-            for (c_in, _, item, c_out, _) in brewing::all() {
-                set.insert(full(c_in));
-                set.insert(full(item));
-                set.insert(full(c_out));
-            }
-            set
-        });
-        set.contains(id)
-    }
-
-    /// The brewing stand's table, a brew at a time.
-    fn ensure_brewing(&mut self, clk: &mut Clock<'_>, reg: &Registry) -> bool {
-        let Some(cat) = reg.index("minecraft:brewing") else { return true };
-        if self.lazy.brews.is_none() {
-            self.lazy.brews = Some(brewing::all());
-        }
-        let total = self.lazy.brews.as_ref().map_or(0, Vec::len);
-        while self.lazy.brew_pos < total {
-            if !clk.more() {
-                return false;
-            }
-            let Some(&(c_in, p_in, item, c_out, p_out)) = self.lazy.brews.as_ref().and_then(|b| b.get(self.lazy.brew_pos)) else { break };
-            self.lazy.brew_pos += 1;
-            let input = self.potion(clk.host, c_in, p_in);
-            let output = self.potion(clk.host, c_out, p_out);
-            let mut b = Builder { host: clk.host, keys: std::mem::take(&mut self.lazy.keys) };
-            let ing = b.key(item);
-            self.lazy.keys = b.keys;
-            if let (Some(input), Some(output), Some(ing)) = (input, output, ing) {
-                let bottle = vec![input];
-                push_rec(
-                    self,
-                    Rec {
-                        tags: Vec::new(),
-                        cat,
-                        id: format!("minecraft:brewing/{p_in}_{item}_{p_out}"),
-                        inputs: vec![vec![Disp::plain(ing, 1)], bottle.clone(), bottle.clone(), bottle],
-                        outputs: vec![vec![output]],
-                        shape: Shape { inputs: 4, outputs: 1, ..Default::default() },
-                        transfer: false,
-                    },
-                );
-            }
-            clk.did();
-        }
-        true
-    }
-
-    /// A bottle of potion `p` in container `c`, made once per pair.
-    fn potion(&mut self, host: &dyn ClientHost, c: &str, p: &str) -> Option<Disp> {
-        self.lazy
-            .potions
-            .entry((c.to_string(), p.to_string()))
-            .or_insert_with(|| {
-                let comps = subtypes::potion(&format!("minecraft:{p}"));
-                let item = if c.contains(':') { c.to_string() } else { format!("minecraft:{c}") };
-                host.item_from_snbt(&subtypes::stack_snbt(&item, &comps, 1)).map(|s| Disp { key: s.item(), stack: Some(s), count: 1, sub: Some(comps) })
-            })
-            .clone()
-    }
-
     /// The tags the recipes name (for `$` searches and the Item Tags pages): a walk over the
     /// recipes' JSON in the mod's own memory, a slice at a time.
     pub fn ensure_tag_names(&mut self, host: &dyn ClientHost, deadline: u64) -> bool {
@@ -806,7 +732,6 @@ impl RecipeIndex {
             done
         } else {
             match uid.as_str() {
-                "minecraft:brewing" => self.ensure_brewing(&mut clk, reg),
                 "minecraft:anvil" => self.ensure_anvil_items(&mut clk, reg, items) && self.ensure_books(&mut clk, reg),
                 "jei_horizon:information" | "jei_horizon:fuel" | "jei_horizon:composting" => {
                     let mut pos = self.lazy.cat_cursor.get(&cat).copied().unwrap_or(0);
@@ -886,11 +811,6 @@ impl RecipeIndex {
             let tail = |p: &str| id.strip_prefix(p).map(str::to_string);
             let entry_of = |item: &str| items.iter().position(|e| e.sub.is_none() && e.id == item);
             match uid.as_str() {
-                "minecraft:brewing" => {
-                    if !self.ensure_brewing(&mut clk, reg) {
-                        return None;
-                    }
-                }
                 "minecraft:anvil" => {
                     if let Some(rest) = tail("jei_horizon:anvil/repair/") {
                         let item = rest.rsplit_once('/').map_or(rest.as_str(), |(a, _)| a).to_string();

@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.4.7-3b82f6?style=for-the-badge" alt="0.4.7">
-  <img src="https://img.shields.io/badge/Horizon-Nightly%202026--11--22-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2026-11-22">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.4.8-3b82f6?style=for-the-badge" alt="0.4.8">
+  <img src="https://img.shields.io/badge/Horizon-Nightly%202026--12--13-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2026-12-13">
   <img src="https://img.shields.io/badge/Minecraft-26.3-22c55e?style=for-the-badge" alt="Minecraft 26.3">
   <img src="https://img.shields.io/badge/licencia-MIT-f59e0b?style=for-the-badge" alt="MIT">
 </p>
@@ -35,12 +35,12 @@ Port de **Just Enough Items** (JEI) a Horizon: la lista de todos los ítems junt
 | ✋ Arrastrar | Arrastra ingredientes a los huecos |
 | 🧪 Modo trampa | Clic izquierdo = stack, derecho = uno, central = stack |
 
-Páginas de crafteo, hornos, cortapiedras, herrería, pociones, combustible, compostaje, yunque, información e **Item Tags**. 40+ idiomas.
+Páginas de crafteo, hornos, cortapiedras, herrería, combustible, compostaje, yunque, información e **Item Tags**. 40+ idiomas.
 
 ### 📥 Instalar
 
-1. Usa **Horizon Nightly 2026-11-22** (build `f1bb66f`).
-2. Descarga `jei_horizon-0.4.7.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
+1. Usa **Horizon Nightly 2026-12-13** (build `7ec3f5b`).
+2. Descarga `jei_horizon-0.4.8.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Ponlo en tu carpeta de mods y abre el juego.
 
 ### 🛠️ Compilar
@@ -50,6 +50,11 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Cambios
+
+**0.4.8**
+- Para Horizon Nightly 2026-12-13 (`7ec3f5b`); antes era para la build `f1bb66f`.
+- Quitadas las tablas de datos vanilla copiadas (mezclas de pociones y efectos del estofado sospechoso): el SDK no tiene API para leerlas del juego, así que ya no hay página de pociones (soporte de elaboración) ni subtipos del estofado sospechoso.
+- El SDK ya no da portapapeles a los mods Wasm: Ctrl+V en el buscador no pega y «Copiar ID de receta» pone el ID en el chat para copiarlo desde ahí. 57/57 tests pasan.
 
 **0.4.7**
 - Para Horizon Nightly 2026-11-22 (`f1bb66f`); antes era para la build `11cd443`.
@@ -76,12 +81,12 @@ A port of **Just Enough Items** (JEI) to Horizon: every item listed next to your
 | ✋ Drag | Drag ingredients into slots |
 | 🧪 Cheat mode | Left click = stack, right = one, middle = stack |
 
-Crafting, furnaces, stonecutter, smithing, brewing, fuel, composting, anvil, information and **Item Tags** pages. 40+ languages.
+Crafting, furnaces, stonecutter, smithing, fuel, composting, anvil, information and **Item Tags** pages. 40+ languages.
 
 ### 📥 Install
 
-1. Run **Horizon Nightly 2026-11-22** (build `f1bb66f`).
-2. Download `jei_horizon-0.4.7.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
+1. Run **Horizon Nightly 2026-12-13** (build `7ec3f5b`).
+2. Download `jei_horizon-0.4.8.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Drop it in your mods folder and launch.
 
 ### 🛠️ Build
@@ -91,6 +96,11 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Changelog
+
+**0.4.8**
+- Built for Horizon Nightly 2026-12-13 (`7ec3f5b`); previously for build `f1bb66f`.
+- Removed the copied vanilla data tables (potion brewing mixes and suspicious stew effects): the SDK has no API to read them from the game, so there is no brewing page and no suspicious stew subtypes anymore.
+- The SDK no longer gives Wasm mods a clipboard: Ctrl+V in the search box doesn't paste, and "Copy Recipe ID" puts the id in the chat box to copy from there. 57/57 tests pass.
 
 **0.4.7**
 - Built for Horizon Nightly 2026-11-22 (`f1bb66f`); previously for build `11cd443`.

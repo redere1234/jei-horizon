@@ -13,7 +13,7 @@
 //!   right of the search box; see `cheat` for how items are given).
 //!
 //! The rules with no game calls (search, layout, categories, navigation, bookmarks, cheat
-//! clicks) are in `search`, `layout`, `recipes`, `brewing`, `bookmarks` and `cheat`; this
+//! clicks) are in `search`, `layout`, `recipes`, `bookmarks` and `cheat`; this
 //! file and `index` are the game side.
 
 use std::collections::{HashMap, HashSet};
@@ -22,7 +22,6 @@ use std::sync::Mutex;
 use mod_api::*;
 
 mod bookmarks;
-mod brewing;
 mod cheat;
 mod completion;
 mod config;
@@ -2195,7 +2194,6 @@ impl State {
                 tooltip = Some(t);
             }
         }
-        let brewing = cat.uid() == "minecraft:brewing";
         let n_inputs = lay.inputs.len().min(rec.inputs.len());
         let slots: Vec<(recipes::SlotPos, Vec<Disp>)> = lay.inputs.iter().copied().zip(rec.inputs.iter().cloned()).chain(lay.outputs.iter().copied().zip(rec.outputs.iter().cloned())).collect();
         let shapeless = rec.shape.shapeless;
@@ -2208,7 +2206,7 @@ impl State {
             let at = [o[0] + pos.x, o[1] + pos.y];
             if pos.big {
                 sprite(draw, "output_slot", 26.0, 26.0, at);
-            } else if !brewing {
+            } else {
                 nine(draw, SLOT, Rect::new(at[0], at[1], 18.0, 18.0));
             }
             if alts.is_empty() {
@@ -2648,17 +2646,6 @@ fn draw_deco(host: &dyn ClientHost, draw: &mut dyn DrawContext, deco: &Deco, o: 
                 return Some(vec![Text::literal(tr(host, "jei_horizon.shapeless", &[]))]);
             }
         }
-        Deco::BrewingStand { x, y } => {
-            let at = [o[0] + x, o[1] + y];
-            sprite(draw, "brewing_stand_background", 64.0, 60.0, at);
-            sprite(draw, "brewing_stand_blaze_heat", 18.0, 4.0, [at[0] + 5.0, at[1] + 30.0]);
-            // Bubbles rise over 400 ticks.
-            let frac = (millis % 20_000) as f32 / 20_000.0;
-            let h = (28.0 * frac).floor();
-            if h > 0.0 {
-                draw.sprite(&sprite_name("brewing_stand_bubbles"), [0.0, 28.0 - h, 11.0, h], [at[0] + 10.0, at[1] + 28.0 - h, 11.0, h], None);
-            }
-        }
         Deco::Label { x, y, key, args, right } => {
             let t = tr(host, key, args);
             let w = draw.text_width(&t);
@@ -2754,6 +2741,9 @@ impl State {
                         self.search.pop();
                     }
                 }
+                // 0.4.8: the SDK gives Wasm mods no clipboard (the methods only exist in
+                // native builds), so Ctrl+V pastes only there.
+                #[cfg(not(target_arch = "wasm32"))]
                 "v" if ctrl => {
                     if let Some(t) = host.clipboard_text() {
                         self.search.extend(t.chars().filter(|c| !c.is_control()));
@@ -2895,11 +2885,22 @@ impl State {
     /// JEI's "Copy Recipe ID to Clipboard": the hovered recipe's id, with JEI's message.
     fn copy_recipe_id(&mut self, host: &dyn ClientHost, mouse: [f32; 2]) {
         let id = self.recipe_under(mouse).and_then(|ri| self.recipes.as_ref().and_then(|r| r.recs.get(ri))).map(|r| r.id.to_string()).filter(|id| !id.is_empty());
+        #[cfg(not(target_arch = "wasm32"))]
         match id {
             Some(id) if host.set_clipboard_text(&id) => {
                 self.outbox.push(Out::Notice("jei.message.copy.recipe.id.success", vec![id], false));
             }
             _ => self.outbox.push(Out::Notice("jei.message.copy.recipe.id.failure", vec![], true)),
+        }
+        // 0.4.8: a Wasm build has no clipboard, so the id goes to the chat box instead,
+        // where it can be selected and copied (Ctrl+A, Ctrl+C) by the game itself.
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = host;
+            match id {
+                Some(id) => self.outbox.push(Out::Chat(id)),
+                None => self.outbox.push(Out::Notice("jei.message.copy.recipe.id.failure", vec![], true)),
+            }
         }
     }
 

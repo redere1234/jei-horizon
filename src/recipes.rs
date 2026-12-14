@@ -13,8 +13,6 @@ pub enum Deco {
     Flame { x: f32, y: f32, animated: bool },
     /// The shapeless-recipe icon, drawn small at the recipe's top right.
     Shapeless { x: f32, y: f32 },
-    /// The brewing stand background (64x60) with bubbles and blaze heat.
-    BrewingStand { x: f32, y: f32 },
     /// A line of text: a translation key and its `%s` arguments, right-aligned when `right`.
     Label { x: f32, y: f32, key: &'static str, args: Vec<String>, right: bool },
     /// A translated text wrapped to `w` pixels (information pages).
@@ -95,7 +93,6 @@ impl Registry {
         }
         r.register(Box::new(Stonecutting));
         r.register(Box::new(Smithing));
-        r.register(Box::new(Brewing));
         r.register(Box::new(Fuel));
         r.register(Box::new(Composting));
         r.register(Box::new(Anvil));
@@ -304,33 +301,6 @@ impl Category for Smithing {
             inputs: vec![slot(0.0, 4.0), slot(18.0, 4.0), slot(36.0, 4.0)],
             outputs: vec![big(90.0, 0.0)],
             decos: vec![Deco::Arrow { x: 61.0, y: 5.0, progress_ticks: None }],
-        }
-    }
-}
-
-struct Brewing;
-impl Category for Brewing {
-    fn uid(&self) -> &'static str {
-        "minecraft:brewing"
-    }
-    fn title_key(&self) -> &'static str {
-        "jei_horizon.category.brewing"
-    }
-    fn icon(&self) -> &'static str {
-        "minecraft:brewing_stand"
-    }
-    fn catalysts(&self) -> &'static [&'static str] {
-        &["minecraft:brewing_stand"]
-    }
-    fn size(&self) -> (f32, f32) {
-        (114.0, 61.0)
-    }
-    /// Inputs: the ingredient, then the potion (shown in all three bottle slots).
-    fn layout(&self, _: &Shape) -> Layout {
-        Layout {
-            inputs: vec![slot(23.0, 1.0), slot(0.0, 35.0), slot(23.0, 42.0), slot(46.0, 35.0)],
-            outputs: vec![big(88.0, 16.0)],
-            decos: vec![Deco::BrewingStand { x: 0.0, y: 1.0 }, Deco::Arrow { x: 64.0, y: 21.0, progress_ticks: Some(400) }],
         }
     }
 }
@@ -641,9 +611,10 @@ mod tests {
     fn registry_orders_and_finds_catalysts() {
         let r = Registry::vanilla();
         assert_eq!(r.get(0).uid(), "minecraft:crafting");
-        assert_eq!(r.len(), 13, "vanilla categories plus Information and Item Tags");
-        assert_eq!(r.get(10).uid(), "minecraft:anvil");
-        assert!(r.catalyst_of("minecraft:chipped_anvil").contains(&10));
+        assert_eq!(r.len(), 12, "vanilla categories plus Information and Item Tags (no brewing since 0.4.8)");
+        assert_eq!(r.get(9).uid(), "minecraft:anvil");
+        assert!(r.catalyst_of("minecraft:chipped_anvil").contains(&9));
+        assert!(r.catalyst_of("minecraft:brewing_stand").is_empty());
         let furnace: Vec<&str> = r.catalyst_of("minecraft:furnace").into_iter().map(|i| r.get(i).uid()).collect();
         assert_eq!(furnace, vec!["minecraft:smelting", "jei_horizon:fuel"]);
         assert!(r.catalyst_of("minecraft:dirt").is_empty());
