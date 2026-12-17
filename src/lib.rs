@@ -295,6 +295,7 @@ struct State {
     outbox: Vec<Out>,
     /// The screen recipes can be moved into, as of the last frame.
     target: Option<Target>,
+    transfer_targets: Option<transfer::Registrations>,
     tabs_filled: bool,
     /// Hidden items' uids (`hidden.txt`), loaded on first use.
     hidden: Option<Bookmarks>,
@@ -404,6 +405,7 @@ impl State {
             cheat: Cheat::Off,
             outbox: Vec::new(),
             target: None,
+            transfer_targets: None,
             tabs_filled: false,
             hidden: None,
             edit_mode: false,
@@ -1110,6 +1112,10 @@ impl State {
         .collect()
     }
 
+    fn transfer_accepts(&self, target: Target, uid: &str, cells: &[usize]) -> bool {
+        self.transfer_targets.as_ref().is_some_and(|r| r.accepts(target, uid, cells))
+    }
+
     /// A click on recipe `ri`'s "+": queue the move for the next tick and close the view, as
     /// JEI goes back to the screen after a transfer. Nothing when the screen doesn't take it.
     fn start_transfer(&mut self, ri: usize, max: bool) {
@@ -1117,7 +1123,7 @@ impl State {
         let Some(rec) = self.recipes.as_ref().and_then(|idx| idx.recs.get(ri)) else { return };
         let uid = self.registry.get(rec.cat).uid();
         let cells: Vec<usize> = (0..rec.inputs.len()).filter(|&i| !rec.inputs[i].is_empty()).collect();
-        if !rec.transfer || !transfer::accepts(target, uid, &cells) {
+        if !rec.transfer || !self.transfer_accepts(target, uid, &cells) {
             return;
         }
         let out = if transfer::single_input_slots(target).is_some() {
@@ -1437,7 +1443,23 @@ impl State {
         self.hits.clear();
         let gui = draw.size();
         let mouse = screen.mouse;
-        self.target = transfer::target_for_screen(screen.id, screen.menu, screen.slots);
+        if self.transfer_targets.is_none() {
+            let mut registrations = transfer::Registrations::default();
+            // There is no resource enumeration API; inspect the conventional file in each
+            // namespace supplied by a loaded mod. Resource packs may override each file.
+            let namespaces = MOD_NAMES.lock().ok().and_then(|g| g.as_ref().map(|m| m.keys().cloned().collect::<Vec<_>>())).unwrap_or_default();
+            for namespace in namespaces {
+                if let Ok(id) = Identifier::parse(&format!("{namespace}:jei_horizon/transfer_targets.json")) {
+                    if let Some(bytes) = host.resource(PackType::ClientResources, &id) {
+                        registrations.add_json(&bytes);
+                    }
+                }
+            }
+            self.transfer_targets = Some(registrations);
+        }
+        // Vanilla handlers keep precedence over declarations.
+        self.target = transfer::target_for_screen(screen.id, screen.menu, screen.slots)
+            .or_else(|| self.transfer_targets.as_ref().and_then(|r| r.target(screen.id, screen.menu)));
         // The list, built on the first frame as in 0.4.0; then a little background work
         // (0.4.3: recipe reading a lookup left unfinished, tooltips and tabs for searches).
         self.ensure_items(host);
@@ -2127,8 +2149,8 @@ impl State {
         let by_craft = config::sort_craftable(host);
         let by_marks = config::sort_bookmarks(host);
         let uid = self.registry.get(cat).uid();
-        let target = self.target.filter(|&t| transfer::handles(t, uid));
-        let craft = by_craft && target.is_some();
+        let target = self.target.filter(|&t| self.transfer_accepts(t, uid, &[0]));
+        let craft = by_craft && target.is_some_and(|t| !matches!(t, Target::Custom(_)));
         let marks = by_marks && !craft;
         if !craft && !marks {
             return recs.to_vec();
@@ -2150,7 +2172,7 @@ impl State {
             for &ri in recs {
                 let Some(rec) = idx.and_then(|i| i.recs.get(ri)) else { continue };
                 let cells: Vec<usize> = (0..rec.inputs.len()).filter(|&i| !rec.inputs[i].is_empty()).collect();
-                let fits = target.is_some_and(|t| transfer::accepts(t, uid, &cells));
+                let fits = target.is_some_and(|t| self.transfer_accepts(t, uid, &cells));
                 if !fits {
                     // JEI: an error other than missing items gives no hint (sorted as 0).
                     lacking.push((0, ri));
@@ -2381,7 +2403,7 @@ impl State {
         self.hits.push((g.next_page, Hit::NextPage));
 
         // What the player has, for the "+" buttons.
-        let avail = self.target.map(|t| available_items(host, t)).unwrap_or_default();
+        let avail = self.target.filter(|t| !matches!(t, Target::Custom(_))).map(|t| available_items(host, t)).unwrap_or_default();
         let recs = self.sorted_recipes(host, cat_i, &all_recs);
         let range = layout::page_range(page, per_page, recs.len());
         self.recipe_rects.clear();
@@ -2399,10 +2421,10 @@ impl State {
 
             // The side buttons: "+" (when this screen takes the category), then the bookmark.
             let cells: Vec<usize> = (0..rec.inputs.len()).filter(|&i| !rec.inputs[i].is_empty()).collect();
-            let handled = self.target.is_some_and(|t| transfer::handles(t, cat_uid)) && rec.transfer;
-            let too_large = handled && !self.target.is_some_and(|t| transfer::accepts(t, cat_uid, &cells));
+            let handled = self.target.is_some_and(|t| self.transfer_accepts(t, cat_uid, &[0])) && rec.transfer;
+            let too_large = handled && !self.target.is_some_and(|t| self.transfer_accepts(t, cat_uid, &cells));
             let keys_of: Vec<Vec<ItemKey>> = rec.inputs.iter().map(|a| a.iter().map(|d| d.key).collect()).collect();
-            let lacking = if handled && !too_large { transfer::missing(&keys_of, &avail) } else { Vec::new() };
+            let lacking = if handled && !too_large && !matches!(self.target, Some(Target::Custom(_))) { transfer::missing(&keys_of, &avail) } else { Vec::new() };
             let can_move = handled && !too_large && lacking.is_empty();
             let mut button = 0;
             let over_slot = self.hits.iter().rev().take(rec.inputs.len() + rec.outputs.len()).any(|(r, h)| r.contains(mouse) && matches!(h, Hit::Stack(_) | Hit::RecipeOutput(..)));
@@ -3673,6 +3695,10 @@ impl Hooks for Mod {
         if let Ok(mut p) = PUBLISHED.try_lock() {
             p.clear();
         }
+    }
+
+    fn client_resources_reloaded(&self, _host: &mut dyn ClientHost, _event: &mut ClientResourcesReloadedEvent) {
+        with_state(|s| { s.transfer_targets = None; s.target = None; s.sort_cache = None; });
     }
 
     fn recipes_received(&self, _host: &mut dyn ClientHost, _event: &mut RecipesReceivedEvent<'_>) {

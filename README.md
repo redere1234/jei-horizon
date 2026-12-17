@@ -37,6 +37,14 @@ Port de **Just Enough Items** (JEI) a Horizon: la lista de todos los ítems junt
 
 Páginas de crafteo, hornos, cortapiedras, herrería, combustible, compostaje, yunque, información e **Item Tags**. 40+ idiomas.
 
+### Transferencia a menús de otros mods
+
+JEI incluye el registro de `ae2:crafting_terminal` para recetas de crafteo.
+La terminal necesita una versión de AE2 Horizon con el manejador de transferencia
+en el servidor; JEI no lo instala por sí solo. Otros mods pueden registrar sus
+propios menús mediante un recurso JSON: consulta [Recipe transfer targets for mod
+authors](#recipe-transfer-targets-for-mod-authors).
+
 ### 📥 Instalar
 
 1. Usa **Horizon Nightly 2026-12-13** (build `7ec3f5b`).
@@ -115,3 +123,44 @@ Earlier history in the `README_0.4.x.md` files.
   Original JEI by <a href="https://github.com/mezz/JustEnoughItems">mezz</a> (MIT) · Horizon port by <b>ckris Gamer / Hark</b><br>
   <sub>Not affiliated with mezz or the JEI team.</sub>
 </p>
+
+### Recipe transfer targets for mod authors
+
+JEI includes a declaration for `ae2:crafting_terminal` and
+`minecraft:crafting`, so it can work immediately with an AE2 Horizon version
+whose server implements that menu's transfer handler. JEI does not add that
+handler to AE2.
+
+A mod can opt its menus into JEI's server-handled recipe transfer without a JEI
+patch. Package a client resource at
+`assets/<your-namespace>/jei_horizon/transfer_targets.json` (the namespace
+must be declared by a loaded Horizon mod):
+
+```json
+{
+  "targets": [
+    { "menu": "ae2:crafting_terminal", "categories": ["minecraft:crafting"] }
+  ]
+}
+```
+
+Use the **menu type ID** reported by the screen, not the screen or block ID.
+Categories are JEI category IDs, not recipe types. Entries from different mod
+namespaces are combined, including categories for the same menu. JEI’s bundled declaration is in
+`assets/jei_horizon/jei_horizon/transfer_targets.json`; a resource pack can
+replace that file if needed. Each file is a
+normal client resource: resource packs can override it, and successful resource
+reloads refresh the declarations. Invalid JSON and invalid entries are ignored.
+Vanilla menu handlers retain precedence; declarations cannot replace them.
+
+For an accepted category JEI shows `+` only for recipes it already marks as
+transferable (real recipe IDs, not synthetic display recipes). Clicking it sends
+the recipe ID and the Shift/max flag through Horizon's `transfer_recipe_id`.
+JEI cannot inspect a mod's storage, so it does not disable the button or sort
+by craftability based on the player's inventory for these targets. The menu's
+**server-side `menu_transfer` handler must validate the open menu, recipe,
+category, grid fit, permissions and ingredient availability**, and perform the
+transfer, including its own max-transfer behavior. Registration alone does not
+implement a handler or synchronize storage; the server must have the appropriate
+mod installed. An unhandled or rejected request may do nothing. This mechanism
+uses client resources, not server datapacks, and only affects JEI's UI.

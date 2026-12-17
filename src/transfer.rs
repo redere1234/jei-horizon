@@ -9,6 +9,8 @@
 //! - Furnace, smoker, blast furnace and stonecutter input: ordinary container clicks on the
 //!   open menu (`MenuRef::click`), which the server validates as any player click.
 
+use mod_api::serde_json;
+
 /// The open screen a recipe can be moved into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target {
@@ -20,6 +22,8 @@ pub enum Target {
     Smoker,
     BlastFurnace,
     Stonecutter,
+    /// A mod-owned menu; the index points into the loaded declarations.
+    Custom(usize),
 }
 
 /// The slots of the vanilla inventory menu: result, 4 grid, 4 armour, 27 main, 9 hotbar, offhand.
@@ -42,6 +46,53 @@ pub fn target_for_screen(screen_id: &str, menu: Option<&str>, slots: usize) -> O
     }
 }
 
+
+/// A client resource declaration. Duplicate menus are combined, not overridden.
+#[derive(Debug, Default)]
+pub struct Registrations(pub Vec<(String, Vec<String>)>);
+
+impl Registrations {
+    pub fn add_json(&mut self, bytes: &[u8]) {
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(bytes) else { return };
+        let Some(entries) = value.get("targets").and_then(|v| v.as_array()) else { return };
+        for entry in entries {
+            let Some(menu) = entry.get("menu").and_then(|v| v.as_str()).filter(|s| valid_id(s)) else { continue };
+            let Some(categories) = entry.get("categories").and_then(|v| v.as_array()) else { continue };
+            // Reject malformed entries rather than silently accepting a partial declaration.
+            if categories.is_empty() || !categories.iter().all(|v| v.as_str().is_some_and(valid_id)) { continue; }
+            let index = match self.0.iter().position(|(m, _)| m == menu) {
+                Some(i) => i,
+                None => { self.0.push((menu.to_string(), Vec::new())); self.0.len() - 1 }
+            };
+            for category in categories.iter().filter_map(|v| v.as_str()) {
+                if !self.0[index].1.iter().any(|c| c == category) {
+                    self.0[index].1.push(category.to_string());
+                }
+            }
+        }
+    }
+
+    pub fn target(&self, screen: &str, menu: Option<&str>) -> Option<Target> {
+        if screen != "inventory" { return None; }
+        let menu = menu?;
+        self.0.iter().position(|(m, _)| m == menu).map(Target::Custom)
+    }
+
+    pub fn accepts(&self, target: Target, uid: &str, cells: &[usize]) -> bool {
+        match target {
+            Target::Custom(i) => self.0.get(i).is_some_and(|(_, categories)| categories.iter().any(|c| c == uid)),
+            _ => accepts(target, uid, cells),
+        }
+    }
+}
+
+fn valid_id(id: &str) -> bool {
+    let Some((namespace, path)) = id.split_once(':') else { return false };
+    !namespace.is_empty() && !path.is_empty()
+        && namespace.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_.-".contains(&c))
+        && path.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_.-/".contains(&c))
+}
+
 /// Whether recipes of category `uid` can be moved anywhere at all (so the "+" is drawn).
 pub fn category_transfers(uid: &str) -> bool {
     matches!(uid, "minecraft:crafting" | "minecraft:smelting" | "minecraft:smoking" | "minecraft:blasting" | "minecraft:stonecutting")
@@ -56,6 +107,7 @@ pub fn accepts(target: Target, uid: &str, cells: &[usize]) -> bool {
         Target::Smoker => uid == "minecraft:smoking",
         Target::BlastFurnace => uid == "minecraft:blasting",
         Target::Stonecutter => uid == "minecraft:stonecutting",
+        Target::Custom(_) => false,
     }
 }
 
@@ -162,6 +214,34 @@ pub fn single_input_clicks(src: usize, dst: usize, all: bool, dst_other: bool) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundled_ae2_terminal_accepts_crafting_only() {
+        let mut regs = Registrations::default();
+        regs.add_json(include_bytes!("../assets/jei_horizon/jei_horizon/transfer_targets.json"));
+        let target = regs.target("inventory", Some("ae2:crafting_terminal")).unwrap();
+        assert!(regs.accepts(target, "minecraft:crafting", &(0..9).collect::<Vec<_>>()));
+        assert!(!regs.accepts(target, "minecraft:smelting", &[0]));
+        assert!(single_input_slots(target).is_none(), "use the recipe ID, never inventory clicks");
+    }
+
+    #[test]
+    fn registered_targets_merge_and_validate() {
+        let mut regs = Registrations::default();
+        regs.add_json(br#"{"targets":[{"menu":"ae2:crafting_terminal","categories":["minecraft:crafting"]},{"menu":"bad","categories":["minecraft:crafting"]}]}"#);
+        regs.add_json(br#"{"targets":[{"menu":"ae2:crafting_terminal","categories":["minecraft:smelting","minecraft:crafting"]},{"menu":"other:menu","categories":["INVALID"]}]}"#);
+        regs.add_json(b"not json");
+        let t = regs.target("inventory", Some("ae2:crafting_terminal")).unwrap();
+        assert!(regs.accepts(t, "minecraft:crafting", &[0, 8]));
+        assert!(regs.accepts(t, "minecraft:smelting", &[0]));
+        assert!(!regs.accepts(t, "minecraft:blasting", &[0]));
+        assert_eq!(regs.0[0].1.len(), 2);
+        assert_eq!(regs.target("creative", Some("ae2:crafting_terminal")), None);
+        assert_eq!(regs.target("inventory", Some("other:menu")), None);
+        assert_eq!(regs.target("inventory", None), None);
+        assert!(regs.accepts(Target::Inventory2x2, "minecraft:crafting", &[0, 1, 3, 4]));
+        assert!(!regs.accepts(Target::Inventory2x2, "minecraft:crafting", &[2]));
+    }
 
     #[test]
     fn screens_map_to_targets() {
