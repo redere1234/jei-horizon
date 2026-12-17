@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.4.8-3b82f6?style=for-the-badge" alt="0.4.8">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.4.9-3b82f6?style=for-the-badge" alt="0.4.9">
   <img src="https://img.shields.io/badge/Horizon-Nightly%202026--12--13-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2026-12-13">
   <img src="https://img.shields.io/badge/Minecraft-26.3-22c55e?style=for-the-badge" alt="Minecraft 26.3">
   <img src="https://img.shields.io/badge/licencia-MIT-f59e0b?style=for-the-badge" alt="MIT">
@@ -48,7 +48,7 @@ authors](#recipe-transfer-targets-for-mod-authors).
 ### 📥 Instalar
 
 1. Usa **Horizon Nightly 2026-12-13** (build `7ec3f5b`).
-2. Descarga `jei_horizon-0.4.8.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
+2. Descarga `jei_horizon-0.4.9.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Ponlo en tu carpeta de mods y abre el juego.
 
 ### 🛠️ Compilar
@@ -58,6 +58,10 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Cambios
+
+**0.4.9**
+- Transferencia a menús de otros mods: un mod declara su menú y las categorías que acepta en `assets/<namespace>/jei_horizon/transfer_targets.json`, y JEI muestra el + y manda el ID de la receta (con Shift) por `transfer_recipe_id`. El servidor del mod revisa los ingredientes y llena la cuadrícula.
+- Incluye el registro de `ae2:crafting_terminal` (crafteo) para la Terminal de Crafteo ME de AE2 Horizon.
 
 **0.4.8**
 - Para Horizon Nightly 2026-12-13 (`7ec3f5b`); antes era para la build `f1bb66f`.
@@ -94,7 +98,7 @@ Crafting, furnaces, stonecutter, smithing, fuel, composting, anvil, information 
 ### 📥 Install
 
 1. Run **Horizon Nightly 2026-12-13** (build `7ec3f5b`).
-2. Download `jei_horizon-0.4.8.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
+2. Download `jei_horizon-0.4.9.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Drop it in your mods folder and launch.
 
 ### 🛠️ Build
@@ -104,6 +108,10 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Changelog
+
+**0.4.9**
+- Recipe transfer into other mods' menus: a mod declares its menu and accepted categories in `assets/<namespace>/jei_horizon/transfer_targets.json`, and JEI shows + and sends the recipe ID (with Shift) through `transfer_recipe_id`. The mod's server checks ingredients and fills the grid.
+- Ships a declaration for `ae2:crafting_terminal` (crafting) for AE2 Horizon's ME Crafting Terminal.
 
 **0.4.8**
 - Built for Horizon Nightly 2026-12-13 (`7ec3f5b`); previously for build `f1bb66f`.
