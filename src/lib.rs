@@ -1123,7 +1123,7 @@ impl State {
         let Some(rec) = self.recipes.as_ref().and_then(|idx| idx.recs.get(ri)) else { return };
         let uid = self.registry.get(rec.cat).uid();
         let cells: Vec<usize> = (0..rec.inputs.len()).filter(|&i| !rec.inputs[i].is_empty()).collect();
-        if !rec.transfer || !self.transfer_accepts(target, uid, &cells) {
+        if !transfer::recipe_transferable(target, rec.transfer, rec.server_recipe) || !self.transfer_accepts(target, uid, &cells) {
             return;
         }
         let out = if transfer::single_input_slots(target).is_some() {
@@ -2421,7 +2421,7 @@ impl State {
 
             // The side buttons: "+" (when this screen takes the category), then the bookmark.
             let cells: Vec<usize> = (0..rec.inputs.len()).filter(|&i| !rec.inputs[i].is_empty()).collect();
-            let handled = self.target.is_some_and(|t| self.transfer_accepts(t, cat_uid, &[0])) && rec.transfer;
+            let handled = self.target.is_some_and(|t| self.transfer_accepts(t, cat_uid, &[0]) && transfer::recipe_transferable(t, rec.transfer, rec.server_recipe));
             let too_large = handled && !self.target.is_some_and(|t| self.transfer_accepts(t, cat_uid, &cells));
             let keys_of: Vec<Vec<ItemKey>> = rec.inputs.iter().map(|a| a.iter().map(|d| d.key).collect()).collect();
             let lacking = if handled && !too_large && !matches!(self.target, Some(Target::Custom(_))) { transfer::missing(&keys_of, &avail) } else { Vec::new() };

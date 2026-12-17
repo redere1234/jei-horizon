@@ -93,6 +93,15 @@ fn valid_id(id: &str) -> bool {
         && path.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || b"_.-/".contains(&c))
 }
 
+/// Built-in handlers preserve their existing restrictions; registered handlers may receive
+/// any real recipe ID, including types vanilla JEI cannot transfer by itself.
+pub fn recipe_transferable(target: Target, vanilla_transfer: bool, server_recipe: bool) -> bool {
+    match target {
+        Target::Custom(_) => server_recipe,
+        _ => vanilla_transfer,
+    }
+}
+
 /// Whether recipes of category `uid` can be moved anywhere at all (so the "+" is drawn).
 pub fn category_transfers(uid: &str) -> bool {
     matches!(uid, "minecraft:crafting" | "minecraft:smelting" | "minecraft:smoking" | "minecraft:blasting" | "minecraft:stonecutting")
@@ -214,6 +223,19 @@ pub fn single_input_clicks(src: usize, dst: usize, all: bool, dst_other: bool) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn custom_targets_receive_real_recipe_ids_only() {
+        let custom = Target::Custom(0);
+        // A real smithing recipe may have no built-in vanilla transfer handler.
+        assert!(recipe_transferable(custom, false, true));
+        assert!(recipe_transferable(custom, true, true));
+        // Generated JEI display pages must never be sent as recipe IDs.
+        assert!(!recipe_transferable(custom, false, false));
+        assert!(!recipe_transferable(custom, true, false));
+        assert!(!recipe_transferable(Target::Crafting3x3, false, true));
+        assert!(recipe_transferable(Target::Crafting3x3, true, true));
+    }
 
     #[test]
     fn bundled_ae2_terminal_accepts_crafting_only() {

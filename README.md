@@ -153,8 +153,10 @@ normal client resource: resource packs can override it, and successful resource
 reloads refresh the declarations. Invalid JSON and invalid entries are ignored.
 Vanilla menu handlers retain precedence; declarations cannot replace them.
 
-For an accepted category JEI shows `+` only for recipes it already marks as
-transferable (real recipe IDs, not synthetic display recipes). Clicking it sends
+For an accepted category JEI shows `+` for real recipes it displays, including
+recipe types without a built-in JEI transfer handler. Synthetic display pages
+without a real recipe ID are excluded. JEI can only offer recipes and categories
+it already displays; this registration does not add new recipe categories. Clicking it sends
 the recipe ID and the Shift/max flag through Horizon's `transfer_recipe_id`.
 JEI cannot inspect a mod's storage, so it does not disable the button or sort
 by craftability based on the player's inventory for these targets. The menu's

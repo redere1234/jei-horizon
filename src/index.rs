@@ -193,8 +193,10 @@ pub struct Rec {
     pub inputs: Vec<Vec<Disp>>,
     pub outputs: Vec<Vec<Disp>>,
     pub shape: Shape,
-    /// Whether the "+" button can move it (a real recipe the game knows by `id`).
+    /// Whether JEI's built-in vanilla target can transfer this display.
     pub transfer: bool,
+    /// This ID came from a real game recipe, rather than a generated display page.
+    pub server_recipe: bool,
     /// 0.4.1: per input slot, the item tag it accepts (`minecraft:planks`), when it names one.
     pub tags: Vec<Option<String>>,
 }
@@ -535,7 +537,7 @@ impl RecipeIndex {
             if host.translate(&key).is_some() {
                 let n = self.recs.len();
                 let shape = Shape { outputs: 1, text: Some(key), ..Default::default() };
-                push_rec(self, Rec { tags: Vec::new(), cat, id: format!("jei_horizon:information/{}", e.id), inputs: vec![], outputs: vec![vec![Disp::plain(e.key, 1)]], shape, transfer: false });
+                push_rec(self, Rec { server_recipe: false, tags: Vec::new(), cat, id: format!("jei_horizon:information/{}", e.id), inputs: vec![], outputs: vec![vec![Disp::plain(e.key, 1)]], shape, transfer: false });
                 // The page is a use too, as JEI shows it on R and U.
                 if self.recs.len() > n {
                     self.by_input.entry(e.key).or_default().push(n);
@@ -548,14 +550,14 @@ impl RecipeIndex {
             && t > 0
         {
             let shape = Shape { inputs: 1, value: Some(t as f32), ..Default::default() };
-            push_rec(self, Rec { tags: Vec::new(), cat, id: format!("jei_horizon:fuel/{}", e.id), inputs: one(), outputs: vec![], shape, transfer: false });
+            push_rec(self, Rec { server_recipe: false, tags: Vec::new(), cat, id: format!("jei_horizon:fuel/{}", e.id), inputs: one(), outputs: vec![], shape, transfer: false });
         }
         if let Some(cat) = reg.index("jei_horizon:composting")
             && let Some(c) = host.item_compost_chance(e.key)
             && c > 0.0
         {
             let shape = Shape { inputs: 1, value: Some((c * 100.0).round()), ..Default::default() };
-            push_rec(self, Rec { tags: Vec::new(), cat, id: format!("jei_horizon:composting/{}", e.id), inputs: one(), outputs: vec![], shape, transfer: false });
+            push_rec(self, Rec { server_recipe: false, tags: Vec::new(), cat, id: format!("jei_horizon:composting/{}", e.id), inputs: one(), outputs: vec![], shape, transfer: false });
         }
     }
 
@@ -636,7 +638,7 @@ impl RecipeIndex {
             let b = Builder { host: clk.host, keys: HashMap::new() };
             if let (Some(a), Some(r)) = (b.book(ench, *level), b.book(ench, level + 1)) {
                 let shape = Shape { inputs: 2, outputs: 1, ..Default::default() };
-                push_rec(self, Rec { tags: Vec::new(), cat, id: format!("jei_horizon:anvil/book/{ench}/{level}"), inputs: vec![vec![a.clone()], vec![a]], outputs: vec![vec![r]], shape, transfer: false });
+                push_rec(self, Rec { server_recipe: false, tags: Vec::new(), cat, id: format!("jei_horizon:anvil/book/{ench}/{level}"), inputs: vec![vec![a.clone()], vec![a]], outputs: vec![vec![r]], shape, transfer: false });
             }
             clk.did();
         }
@@ -865,13 +867,13 @@ fn raw_recs(b: &mut Builder<'_>, stage: usize, cat: usize, r: &Recipe, src: &sub
                 let outputs = vec![vec![b.stack(out)]];
                 let shape = Shape { inputs: 1, outputs: 1, cooking_ticks: r.cooking_time, experience: r.experience, ..Default::default() };
                 let tags = vec![r.json.get("ingredient").and_then(tag_of_json)];
-                recs.push(Rec { tags, cat, id: r.id.clone(), inputs, outputs, shape, transfer: true });
+                recs.push(Rec { server_recipe: true, tags, cat, id: r.id.clone(), inputs, outputs, shape, transfer: true });
             }
         }
         5 => {
             if let Some(RecipeRule::Stonecutting { input, result }) = &r.rule {
                 let tags = vec![r.json.get("ingredient").and_then(tag_of_json)];
-                recs.push(Rec { tags, cat, id: r.id.clone(), inputs: vec![b.ingredient(input)], outputs: vec![vec![b.stack(result)]], shape: Shape { inputs: 1, outputs: 1, ..Default::default() }, transfer: true });
+                recs.push(Rec { server_recipe: true, tags, cat, id: r.id.clone(), inputs: vec![b.ingredient(input)], outputs: vec![vec![b.stack(result)]], shape: Shape { inputs: 1, outputs: 1, ..Default::default() }, transfer: true });
             }
         }
         _ => {
@@ -888,7 +890,7 @@ fn raw_recs(b: &mut Builder<'_>, stage: usize, cat: usize, r: &Recipe, src: &sub
                 _ => None,
             };
             if let Some((template, base, addition, out)) = parts {
-                recs.push(Rec { tags: Vec::new(), cat, id: r.id.clone(), inputs: vec![template, base, addition], outputs: vec![out], shape: Shape { inputs: 3, outputs: 1, ..Default::default() }, transfer: false });
+                recs.push(Rec { server_recipe: true, tags: Vec::new(), cat, id: r.id.clone(), inputs: vec![template, base, addition], outputs: vec![out], shape: Shape { inputs: 3, outputs: 1, ..Default::default() }, transfer: false });
             }
         }
     }
@@ -1051,7 +1053,7 @@ fn crafting(b: &mut Builder<'_>, cat: usize, r: &Recipe) -> Option<Rec> {
         return None;
     }
     let inputs = grid.iter().filter(|c| !c.is_empty()).count();
-    Some(Rec { tags: cell_tags, cat, id: r.id.clone(), inputs: grid, outputs, shape: Shape { inputs, outputs: 1, shapeless, ..Default::default() }, transfer })
+    Some(Rec { server_recipe: true, tags: cell_tags, cat, id: r.id.clone(), inputs: grid, outputs, shape: Shape { inputs, outputs: 1, shapeless, ..Default::default() }, transfer })
 }
 
 /// The translation key of an item's information page.
@@ -1066,7 +1068,7 @@ fn grid_rec(cat: usize, id: String, grid: Vec<Vec<Disp>>, outputs: Vec<Disp>, sh
         return None;
     }
     let inputs = grid.iter().filter(|c| !c.is_empty()).count();
-    Some(Rec { tags: Vec::new(), cat, id, inputs: grid, outputs: vec![outputs], shape: Shape { inputs, outputs: 1, shapeless, ..Default::default() }, transfer: false })
+    Some(Rec { server_recipe: false, tags: Vec::new(), cat, id, inputs: grid, outputs: vec![outputs], shape: Shape { inputs, outputs: 1, shapeless, ..Default::default() }, transfer: false })
 }
 
 /// JEI-style examples for special crafting recipes (rules with no fixed result): tipped arrows
@@ -1192,13 +1194,13 @@ fn anvil_item(b: &mut Builder<'_>, cat: usize, e: &Entry, materials: &[(String, 
         }
         let Some(fixed) = b.damaged(&e.id, worn.saturating_sub(max / 4)) else { continue };
         let shape = Shape { inputs: 2, outputs: 1, ..Default::default() };
-        out.push(Rec { tags: Vec::new(), cat, id: format!("jei_horizon:anvil/repair/{}/{mid}", e.id), inputs: vec![vec![damaged.clone()], vec![Disp::plain(*mk, 1)]], outputs: vec![vec![fixed]], shape, transfer: false });
+        out.push(Rec { server_recipe: false, tags: Vec::new(), cat, id: format!("jei_horizon:anvil/repair/{}/{mid}", e.id), inputs: vec![vec![damaged.clone()], vec![Disp::plain(*mk, 1)]], outputs: vec![vec![fixed]], shape, transfer: false });
     }
     // With a second one: both durabilities plus 12%.
     let left = max - worn;
     let Some(joined) = b.damaged(&e.id, max.saturating_sub((2 * left + max * 12 / 100).min(max))) else { return out };
     let shape = Shape { inputs: 2, outputs: 1, ..Default::default() };
-    out.push(Rec { tags: Vec::new(), cat, id: format!("jei_horizon:anvil/repair/{}/self", e.id), inputs: vec![vec![damaged.clone()], vec![damaged]], outputs: vec![vec![joined]], shape, transfer: false });
+    out.push(Rec { server_recipe: false, tags: Vec::new(), cat, id: format!("jei_horizon:anvil/repair/{}/self", e.id), inputs: vec![vec![damaged.clone()], vec![damaged]], outputs: vec![vec![joined]], shape, transfer: false });
     out
 }
 

@@ -73,6 +73,10 @@ jobs:
         working-directory: ${{ steps.prep.outputs.dir }}
         run: cargo horizon-mod build --wasm
 
+      - name: Ejecutar tests
+        working-directory: ${{ steps.prep.outputs.dir }}
+        run: cargo test --lib --locked
+
       - name: Verificar el .hmod
         working-directory: ${{ steps.prep.outputs.dir }}
         run: |
