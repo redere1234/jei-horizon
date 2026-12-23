@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.4.9-3b82f6?style=for-the-badge" alt="0.4.9">
-  <img src="https://img.shields.io/badge/Horizon-Nightly%202026--12--13-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2026-12-13">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.4.10-3b82f6?style=for-the-badge" alt="0.4.10">
+  <img src="https://img.shields.io/badge/Horizon-Nightly%202026--12--20-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2026-12-20">
   <img src="https://img.shields.io/badge/Minecraft-26.3-22c55e?style=for-the-badge" alt="Minecraft 26.3">
   <img src="https://img.shields.io/badge/licencia-MIT-f59e0b?style=for-the-badge" alt="MIT">
 </p>
@@ -47,7 +47,7 @@ authors](#recipe-transfer-targets-for-mod-authors).
 
 ### 📥 Instalar
 
-1. Usa **Horizon Nightly 2026-12-13** (build `7ec3f5b`).
+1. Usa **Horizon Nightly 2026-12-20** (build `c666da0`).
 2. Descarga `jei_horizon-0.4.9.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Ponlo en tu carpeta de mods y abre el juego.
 
@@ -58,6 +58,9 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Cambios
+
+**0.4.10**
+- Para Horizon Nightly 2026-12-20 (`c666da0`); antes era para la build `7ec3f5b`. Sin cambios de funciones.
 
 **0.4.9**
 - Transferencia a menús de otros mods: un mod declara su menú y las categorías que acepta en `assets/<namespace>/jei_horizon/transfer_targets.json`, y JEI muestra el + y manda el ID de la receta (con Shift) por `transfer_recipe_id`. El servidor del mod revisa los ingredientes y llena la cuadrícula.
@@ -97,7 +100,7 @@ Crafting, furnaces, stonecutter, smithing, fuel, composting, anvil, information 
 
 ### 📥 Install
 
-1. Run **Horizon Nightly 2026-12-13** (build `7ec3f5b`).
+1. Run **Horizon Nightly 2026-12-20** (build `c666da0`).
 2. Download `jei_horizon-0.4.9.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Drop it in your mods folder and launch.
 
@@ -108,6 +111,9 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Changelog
+
+**0.4.10**
+- Built for Horizon Nightly 2026-12-20 (`c666da0`); previously for build `7ec3f5b`. No feature changes.
 
 **0.4.9**
 - Recipe transfer into other mods' menus: a mod declares its menu and accepted categories in `assets/<namespace>/jei_horizon/transfer_targets.json`, and JEI shows + and sends the recipe ID (with Shift) through `transfer_recipe_id`. The mod's server checks ingredients and fills the grid.
