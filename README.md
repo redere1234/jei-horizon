@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.4.10-3b82f6?style=for-the-badge" alt="0.4.10">
-  <img src="https://img.shields.io/badge/Horizon-Nightly%202026--12--20-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2026-12-20">
-  <img src="https://img.shields.io/badge/Minecraft-26.3-22c55e?style=for-the-badge" alt="Minecraft 26.3">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.5.0-3b82f6?style=for-the-badge" alt="0.5.0">
+  <img src="https://img.shields.io/badge/Horizon-Nightly%202026--12--24-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2026-12-24">
+  <img src="https://img.shields.io/badge/Minecraft-26.4.1-22c55e?style=for-the-badge" alt="Minecraft 26.4.1">
   <img src="https://img.shields.io/badge/licencia-MIT-f59e0b?style=for-the-badge" alt="MIT">
 </p>
 
@@ -47,8 +47,8 @@ authors](#recipe-transfer-targets-for-mod-authors).
 
 ### 📥 Instalar
 
-1. Usa **Horizon Nightly 2026-12-20** (build `c666da0`).
-2. Descarga `jei_horizon-0.4.9.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
+1. Usa **Horizon Nightly 2026-12-24** (build `ee172b7`).
+2. Descarga `jei_horizon-0.5.0.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Ponlo en tu carpeta de mods y abre el juego.
 
 ### 🛠️ Compilar
@@ -58,6 +58,14 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Cambios
+
+**0.5.0**
+- Para Horizon Nightly 2026-12-24 (`ee172b7`, Minecraft 26.4.1); antes era para la build `c666da0`.
+- Teclas de JEI con las reglas del juego (`key_mapping_matches`): las teclas cambiadas en Opciones > Controles (R, U, A, etc.) se reconocen como el juego las define, con sus modificadores.
+- Teclas de JEI en botones del ratón: si asignas una acción de JEI (recetas, usos, marcador, transferir…) al botón central o a un botón lateral del ratón, ahora funciona.
+- Mando: la lista de ítems, los marcadores, los botones, las ranuras de las recetas y el + se pueden recorrer con la cruceta y pulsar con A; los botones LB/RB cambian de pestaña de categoría.
+- Al arrastrar un ingrediente ya no sale el resaltado blanco de vanilla sobre la ranura: solo el verde de JEI cuando soltarlo da el ítem (modo trampa).
+- `LICENSE`: nombra `icon.png` (logo de JEI) en la atribución, como pidió el revisor del registro.
 
 **0.4.10**
 - Para Horizon Nightly 2026-12-20 (`c666da0`); antes era para la build `7ec3f5b`. Sin cambios de funciones.
@@ -100,8 +108,8 @@ Crafting, furnaces, stonecutter, smithing, fuel, composting, anvil, information 
 
 ### 📥 Install
 
-1. Run **Horizon Nightly 2026-12-20** (build `c666da0`).
-2. Download `jei_horizon-0.4.9.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
+1. Run **Horizon Nightly 2026-12-24** (build `ee172b7`).
+2. Download `jei_horizon-0.5.0.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Drop it in your mods folder and launch.
 
 ### 🛠️ Build
@@ -111,6 +119,14 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Changelog
+
+**0.5.0**
+- Built for Horizon Nightly 2026-12-24 (`ee172b7`, Minecraft 26.4.1); previously for build `c666da0`.
+- JEI keys follow the game's own rules (`key_mapping_matches`): bindings changed on Options > Controls are matched as the game defines them, modifiers included.
+- JEI keys on mouse buttons: bind a JEI action (recipes, uses, bookmark, transfer…) to the middle or a side mouse button and it now works.
+- Controller: the item list, bookmarks, buttons, recipe slots and the + are D-pad focus targets that A clicks; the bumpers switch category tabs.
+- While dragging an ingredient, vanilla's white slot hover is hidden: only JEI's green highlight shows where a drop gives the item (cheat mode).
+- `LICENSE` names `icon.png` (JEI's logo) in the attribution, as the registry reviewer asked.
 
 **0.4.10**
 - Built for Horizon Nightly 2026-12-20 (`c666da0`); previously for build `7ec3f5b`. No feature changes.

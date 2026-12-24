@@ -21,8 +21,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - name: nightly-2026-12-20
-            horizon_commit: c666da0ce8ba97d5542e9d321d40f9df10455e29
+          - name: nightly-2026-12-24
+            horizon_commit: ee172b7b26ebc080a62d0914363e5e3c4de68c84
             mode: sdk
             asset_suffix: ""
     steps:

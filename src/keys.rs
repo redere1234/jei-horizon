@@ -99,9 +99,26 @@ pub fn binding(host: &dyn ClientHost, id: &str) -> Option<(String, u32)> {
 
 /// Whether the key event `key` (`key.keyboard.o`) with `modifiers` is binding `id`, as JEI
 /// matches them: the same key and exactly the binding's shift, control and alt.
+///
+/// 0.5.0: the game answers first (`key_mapping_matches`, Horizon #27103), so its own rules for
+/// the binding (conflict context, modifiers) apply; the old comparison stays as a fallback.
 pub fn is(host: &dyn ClientHost, id: &str, key: &str, modifiers: u32) -> bool {
     let full = if key.starts_with("key.") { key.to_string() } else { format!("key.keyboard.{key}") };
+    if host.key_mapping_matches(crate::MOD_ID, &mapping_id(id), &full, modifiers) {
+        return true;
+    }
     binding(host, id).is_some_and(|(k, m)| k == full && m == modifiers & (SHIFT | CTRL | ALT))
+}
+
+/// 0.5.0: whether a mouse press (`button`: GLFW's index, 0 left, 1 right, 2 middle, 3+ side
+/// buttons) is binding `id`, for JEI bindings the player moved onto a mouse button on Controls.
+pub fn is_mouse(host: &dyn ClientHost, id: &str, button: i32, modifiers: u32) -> bool {
+    host.key_mapping_matches_mouse(crate::MOD_ID, &mapping_id(id), button, modifiers)
+}
+
+/// 0.5.0: whether any JEI binding sits on this mouse button (with these modifiers).
+pub fn any_mouse(host: &dyn ClientHost, button: i32, modifiers: u32) -> bool {
+    KEYS.iter().any(|k| is_mouse(host, k.id, button, modifiers))
 }
 
 /// A binding's name as JEI writes it in tooltips (`CTRL + O`), or `None` when unbound.

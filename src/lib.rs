@@ -1606,6 +1606,15 @@ impl State {
         }
         self.published = areas;
 
+        // 0.5.0: controller focus (Horizon #25326): every control drawn this frame is a focus
+        // target, so the D-pad walks the item list, bookmarks, buttons and recipe slots and A
+        // clicks them (a click on an item shows its recipes). The tabs registered themselves.
+        for (r, hit) in &self.hits {
+            if !matches!(hit, Hit::Tab(_) | Hit::EditButton) {
+                let _ = draw.focus_target(r.to_array(), FocusKind::Row);
+            }
+        }
+
         // 0.4.1: JEI's recipe preview over a recipe bookmark, beside its tooltip.
         if let Some(ri) = self.preview.take()
             && self.press.as_ref().is_none_or(|p| !p.dragging)
@@ -2555,6 +2564,8 @@ impl State {
                 tab_tooltip = Some(lines);
             }
             self.hits.push((r, Hit::Tab(n)));
+            // 0.5.0: the controller's bumpers turn the category tabs.
+            let _ = draw.focus_target(r.to_array(), FocusKind::Tab { selected });
         }
         if g.tab_pages > 1 {
             // `PageNavigation` over the tabs: 20x20 arrows, the bar between, "n/m".
@@ -2693,9 +2704,15 @@ fn draw_deco(host: &dyn ClientHost, draw: &mut dyn DrawContext, deco: &Deco, o: 
 impl State {
     /// 0.4.0: every key is one of JEI's bindings (Options > Controls, JEI's defaults).
     fn on_key(&mut self, host: &dyn ClientHost, screen: &ScreenView<'_>, key: &str, modifiers: u32) -> bool {
-        let ctrl = modifiers & 2 != 0;
         let name = key.strip_prefix("key.keyboard.").unwrap_or(key);
-        let is = |id: &str| keys::is(host, id, name, modifiers);
+        let is = |id: &str| keys::is(host, id, key, modifiers);
+        self.on_input(host, screen.mouse, name, modifiers, &is)
+    }
+
+    /// 0.5.0: a JEI binding pressed, from the keyboard (`on_key`) or from a mouse button the
+    /// player bound it to (`on_click`, `name` empty so no fixed key such as Escape matches).
+    fn on_input(&mut self, host: &dyn ClientHost, mouse: [f32; 2], name: &str, modifiers: u32, is: &dyn Fn(&str) -> bool) -> bool {
+        let ctrl = modifiers & 2 != 0;
         if is("toggleOverlay") {
             let now = !self.visible(host);
             self.set_visible(host, now);
@@ -2814,16 +2831,16 @@ impl State {
                     v.go_forward();
                 }
             } else if is("shareToChat") {
-                self.share_hovered(host, screen.mouse);
+                self.share_hovered(host, mouse);
             } else if is("showRecipe") || is("showUses") {
                 let mode = if is("showRecipe") { Mode::Recipes } else { Mode::Uses };
-                if let Some(Hit::Bookmark(d, _, key)) = self.hit_at(screen.mouse) {
+                if let Some(Hit::Bookmark(d, _, key)) = self.hit_at(mouse) {
                     self.lookup_key(host, &key, &d, mode);
-                } else if let Some(k) = self.hovered_item(host, screen.mouse) {
+                } else if let Some(k) = self.hovered_item(host, mouse) {
                     self.lookup(host, k, mode);
                 }
             } else if is("bookmark") {
-                match self.hit_at(screen.mouse) {
+                match self.hit_at(mouse) {
                     // JEI: the bookmark key over a recipe's output bookmarks the whole recipe.
                     Some(Hit::RecipeOutput(_, ri)) => self.toggle_recipe_bookmark(host, ri),
                     Some(Hit::Bookmark(_, _, key)) => {
@@ -2831,7 +2848,7 @@ impl State {
                         self.save_bookmarks(host);
                     }
                     _ => {
-                        if let Some(k) = self.hovered_item(host, screen.mouse) {
+                        if let Some(k) = self.hovered_item(host, mouse) {
                             self.toggle_bookmark(host, &k);
                         }
                     }
@@ -2849,9 +2866,9 @@ impl State {
             } else if is("nextPage") {
                 self.step_list_page(1);
             } else if is("copy.recipe.id") {
-                self.copy_recipe_id(host, screen.mouse);
+                self.copy_recipe_id(host, mouse);
             } else if is("transferRecipeGui") || is("maxTransferRecipeGui") {
-                if let Some(ri) = self.recipe_under(screen.mouse) {
+                if let Some(ri) = self.recipe_under(mouse) {
                     self.start_transfer(ri, is("maxTransferRecipeGui"));
                 }
             }
@@ -2860,25 +2877,25 @@ impl State {
         }
         if (is("showRecipe") || is("showUses")) && !self.typing_elsewhere {
             let mode = if is("showRecipe") { Mode::Recipes } else { Mode::Uses };
-            if let Some(Hit::Bookmark(d, _, key)) = self.hit_at(screen.mouse) {
+            if let Some(Hit::Bookmark(d, _, key)) = self.hit_at(mouse) {
                 return self.lookup_key(host, &key, &d, mode);
             }
-            if let Some(k) = self.hovered_item(host, screen.mouse) {
+            if let Some(k) = self.hovered_item(host, mouse) {
                 return self.lookup(host, k, mode);
             }
         }
-        if is("shareToChat") && !self.typing_elsewhere && self.hovered_item(host, screen.mouse).is_some() {
-            self.share_hovered(host, screen.mouse);
+        if is("shareToChat") && !self.typing_elsewhere && self.hovered_item(host, mouse).is_some() {
+            self.share_hovered(host, mouse);
             return true;
         }
         if is("bookmark") && !self.typing_elsewhere && self.visible(host) {
-            if let Some(Hit::Bookmark(_, _, key)) = self.hit_at(screen.mouse) {
+            if let Some(Hit::Bookmark(_, _, key)) = self.hit_at(mouse) {
                 // The bookmark key over a bookmark (item or recipe) takes it away.
                 self.ensure_bookmarks(host).remove(&key);
                 self.save_bookmarks(host);
                 return true;
             }
-            if let Some(k) = self.hovered_item(host, screen.mouse) {
+            if let Some(k) = self.hovered_item(host, mouse) {
                 self.toggle_bookmark(host, &k);
                 return true;
             }
@@ -2965,6 +2982,14 @@ impl State {
     }
 
     fn on_click(&mut self, host: &dyn ClientHost, mouse: [f32; 2], button: i32, modifiers: u32) -> bool {
+        // 0.5.0: a JEI binding moved onto the middle or a side mouse button (Controls) works
+        // there as its key would (`key_mapping_matches_mouse`). Left and right keep JEI's clicks.
+        if button >= 2 && !self.search_focused && keys::any_mouse(host, button, modifiers) {
+            let is = |id: &str| keys::is_mouse(host, id, button, modifiers);
+            if self.on_input(host, mouse, "", modifiers, &is) {
+                return true;
+            }
+        }
         self.typing_elsewhere = false;
         if self.over_foreign(mouse) && self.press.is_none() {
             self.leave_search();
@@ -3678,6 +3703,13 @@ impl Hooks for Mod {
         }
         let shift = _host.modifiers().shift();
         if with_state(|s| s.on_scroll(event.screen.mouse, event.scroll[1], shift)) == Some(true) { Flow::Cancel } else { Flow::Continue }
+    }
+
+    /// 0.5.0 (Horizon #27691): while an ingredient is dragged, vanilla's white hover over the
+    /// slot under the pointer is left out: JEI lights the slot green itself when a drop gives
+    /// the item there (cheat mode), and a slot a drop does nothing on is not lit at all.
+    fn slot_highlight_draw(&self, _host: &dyn ClientHost, _event: &mut SlotHighlightDrawEvent<'_>) -> Flow {
+        if with_state(|s| s.press.as_ref().is_some_and(|p| p.dragging)) == Some(true) { Flow::Cancel } else { Flow::Continue }
     }
 
     fn screen_closing(&self, _host: &dyn ClientHost, _event: &mut ScreenClosingEvent<'_>) {
