@@ -1,12 +1,12 @@
 The MIT License (MIT)
 
 Copyright (c) 2014-2015 mezz
-Copyright (c) 2026 ckris Gamer / Hark (Horizon port)
+Copyright (c) 2026 Dinorap4009 / Hark (Horizon port)
 
 Original JEI (Just Enough Items) by mezz: https://github.com/mezz/JustEnoughItems
-Horizon port by ckris Gamer / Hark. The mod icon (icon.png, JEI's logo), the textures under
-assets/jei_horizon/textures/gui/sprites and the translated strings are taken from JEI 31.14.0.72
-and keep this license.
+Horizon port by Dinorap4009 / Hark. The mod icon, icon.png, is JEI's logo by mezz. It, the
+textures under assets/jei_horizon/textures/gui/sprites and the translated strings are taken from
+JEI 31.14.0.72 and keep this license.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

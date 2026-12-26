@@ -1,9 +1,9 @@
 [package]
 name = "jei-horizon"
-version = "0.5.0"
+version = "0.5.1"
 edition = "2024"
 license = "MIT"
-description = "Port de Just Enough Items (JEI) a Horizon: lista de ítems junto al inventario con buscador, recetas (R) y usos (U), marcadores (A), transferencia de recetas, arrastrar ingredientes y modo trampa. Original JEI by mezz (MIT); Horizon port by ckris Gamer / Hark."
+description = "Port de Just Enough Items (JEI) a Horizon: lista de ítems junto al inventario con buscador, recetas (R) y usos (U), marcadores (A), transferencia de recetas, arrastrar ingredientes y modo trampa. Original JEI by mezz (MIT); Horizon port by Dinorap4009 / Hark."
 publish = false
 
 [lib]

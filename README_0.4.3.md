@@ -37,4 +37,4 @@ Hasta donde se ve, ninguna función de JEI 26.3 de este port se ha tenido que qu
 
 ## Licencia y créditos
 
-MIT. Just Enough Items original por **mezz** (MIT). Port a Horizon por ckris Gamer / Hark.
+MIT. Just Enough Items original por **mezz** (MIT). Port a Horizon por Dinorap4009 / Hark.

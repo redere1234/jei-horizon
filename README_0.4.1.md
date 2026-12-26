@@ -1,6 +1,6 @@
 # JEI para Horizon 0.4.1
 
-Port de Just Enough Items (JEI, licencia MIT, por **mezz**) a Horizon. Original JEI by mezz; Horizon port by ckris Gamer / Hark.
+Port de Just Enough Items (JEI, licencia MIT, por **mezz**) a Horizon. Original JEI by mezz; Horizon port by Dinorap4009 / Hark.
 Licencia **MIT** (ver `LICENSE`). Las texturas de la GUI y las traducciones vienen del JEI 26.3 (NeoForge 31.24.0.132), también MIT,
 © mezz y colaboradores de JEI. Todo el mérito del diseño y del comportamiento es de mezz; este port solo lo copia en Horizon.
 
@@ -71,4 +71,4 @@ versión en el servidor y en el cliente (el modo trampa «al cursor» necesita e
 
 ## Créditos y licencia
 - **Just Enough Items (JEI)** © mezz y colaboradores — https://github.com/mezz/JustEnoughItems — licencia MIT.
-- Port a Horizon: ckris Gamer / Hark. Licencia MIT (`LICENSE`).
+- Port a Horizon: Dinorap4009 / Hark. Licencia MIT (`LICENSE`).

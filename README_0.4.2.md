@@ -36,4 +36,4 @@ Port de Just Enough Items (JEI) a Horizon. Esta versión solo trae arreglos de d
 
 ## Licencia y créditos
 
-MIT. Just Enough Items es obra original de **mezz** (MIT). Port a Horizon: ckris Gamer / Hark.
+MIT. Just Enough Items es obra original de **mezz** (MIT). Port a Horizon: Dinorap4009 / Hark.

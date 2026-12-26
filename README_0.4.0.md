@@ -1,6 +1,6 @@
 # JEI para Horizon 0.4.0
 
-Port de Just Enough Items (JEI, MIT, por mezz) a Horizon. Original JEI by mezz; Horizon port by ckris Gamer / Hark.
+Port de Just Enough Items (JEI, MIT, por mezz) a Horizon. Original JEI by mezz; Horizon port by Dinorap4009 / Hark.
 Ver `LICENSE` (MIT). Las texturas de la GUI y las traducciones vienen del JEI 26.3 (neoforge 31.24.0.132), también MIT.
 
 **Sin probar en el juego.** Compila (Rust 1.99.1, `wasm32-unknown-unknown`, SDK f1bb66f), pero nadie lo ha abierto todavía en Horizon.

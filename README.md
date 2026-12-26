@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.5.0-3b82f6?style=for-the-badge" alt="0.5.0">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.5.1-3b82f6?style=for-the-badge" alt="0.5.1">
   <img src="https://img.shields.io/badge/Horizon-Nightly%202026--12--24-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2026-12-24">
   <img src="https://img.shields.io/badge/Minecraft-26.4.1-22c55e?style=for-the-badge" alt="Minecraft 26.4.1">
   <img src="https://img.shields.io/badge/licencia-MIT-f59e0b?style=for-the-badge" alt="MIT">
@@ -48,7 +48,7 @@ authors](#recipe-transfer-targets-for-mod-authors).
 ### 📥 Instalar
 
 1. Usa **Horizon Nightly 2026-12-24** (build `ee172b7`).
-2. Descarga `jei_horizon-0.5.0.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
+2. Descarga `jei_horizon-0.5.1.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Ponlo en tu carpeta de mods y abre el juego.
 
 ### 🛠️ Compilar
@@ -58,6 +58,10 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Cambios
+
+**0.5.1**
+- Créditos: el port a Horizon ahora firma como **Dinorap4009** / Hark (autores: mezz, Dinorap4009, Hark).
+- `LICENSE`: dice explícitamente que `icon.png` es el logo de JEI, de mezz (MIT).
 
 **0.5.0**
 - Para Horizon Nightly 2026-12-24 (`ee172b7`, Minecraft 26.4.1); antes era para la build `c666da0`.
@@ -109,7 +113,7 @@ Crafting, furnaces, stonecutter, smithing, fuel, composting, anvil, information 
 ### 📥 Install
 
 1. Run **Horizon Nightly 2026-12-24** (build `ee172b7`).
-2. Download `jei_horizon-0.5.0.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
+2. Download `jei_horizon-0.5.1.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Drop it in your mods folder and launch.
 
 ### 🛠️ Build
@@ -119,6 +123,10 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Changelog
+
+**0.5.1**
+- Credits: the Horizon port is now credited to **Dinorap4009** / Hark (authors: mezz, Dinorap4009, Hark).
+- `LICENSE` states explicitly that `icon.png` is JEI's logo by mezz (MIT).
 
 **0.5.0**
 - Built for Horizon Nightly 2026-12-24 (`ee172b7`, Minecraft 26.4.1); previously for build `c666da0`.
@@ -150,7 +158,7 @@ Earlier history in the `README_0.4.x.md` files.
 ---
 
 <p align="center">
-  Original JEI by <a href="https://github.com/mezz/JustEnoughItems">mezz</a> (MIT) · Horizon port by <b>ckris Gamer / Hark</b><br>
+  Original JEI by <a href="https://github.com/mezz/JustEnoughItems">mezz</a> (MIT) · Horizon port by <b>Dinorap4009 / Hark</b><br>
   <sub>Not affiliated with mezz or the JEI team.</sub>
 </p>
 
