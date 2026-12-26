@@ -60,7 +60,7 @@ cargo horizon-mod build --wasm
 ### 📜 Cambios
 
 **0.5.1**
-- Créditos: el port a Horizon ahora firma como **Dinorap4009** / Hark (autores: mezz, Dinorap4009, Hark).
+- Créditos: el port a Horizon ahora firma como **Dinorap4009** / Hark (autores: mezz, Dinorap4009, Hark). Es la misma persona antes acreditada como «ckris Gamer» (cuenta redere1234).
 - `LICENSE`: dice explícitamente que `icon.png` es el logo de JEI, de mezz (MIT).
 
 **0.5.0**
@@ -89,6 +89,12 @@ cargo horizon-mod build --wasm
 - Tests al día: clic central en modo trampa y la página Item Tags. 58/58 pasan.
 
 Historial anterior en los archivos `README_0.4.x.md`.
+
+### 🙌 Créditos
+
+JEI original de [mezz](https://github.com/mezz/JustEnoughItems) (MIT). Port a Horizon por **Dinorap4009** / Hark.
+
+> Dinorap4009 (antes acreditado como «ckris Gamer») es la misma persona que la cuenta de GitHub [redere1234](https://github.com/redere1234), que mantiene este port.
 
 ---
 
@@ -125,7 +131,7 @@ cargo horizon-mod build --wasm
 ### 📜 Changelog
 
 **0.5.1**
-- Credits: the Horizon port is now credited to **Dinorap4009** / Hark (authors: mezz, Dinorap4009, Hark).
+- Credits: the Horizon port is now credited to **Dinorap4009** / Hark (authors: mezz, Dinorap4009, Hark), the same person formerly credited as "ckris Gamer" (account redere1234).
 - `LICENSE` states explicitly that `icon.png` is JEI's logo by mezz (MIT).
 
 **0.5.0**
@@ -154,6 +160,12 @@ cargo horizon-mod build --wasm
 - Tests updated for middle-click cheat and the Item Tags page. 58/58 pass.
 
 Earlier history in the `README_0.4.x.md` files.
+
+### 🙌 Credits
+
+Original JEI by [mezz](https://github.com/mezz/JustEnoughItems) (MIT). Horizon port by **Dinorap4009** / Hark.
+
+> Dinorap4009 (formerly credited as "ckris Gamer") is the same person as the GitHub account [redere1234](https://github.com/redere1234), which maintains this port.
 
 ---
 
