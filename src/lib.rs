@@ -249,6 +249,8 @@ struct State {
     typing_elsewhere: bool,
     page: usize,
     items: Option<Vec<Entry>>,
+    /// The item list while it is being read.
+    item_build: Option<index::ItemBuild>,
     tooltips_filled: bool,
     tags_filled: bool,
     /// The query the cached filter was made for, and the indices it let through.
@@ -363,6 +365,8 @@ enum Work {
 const LOOKUP_BUDGET_MS: u64 = 35;
 const DRAW_BUDGET_MS: u64 = 4;
 const TICK_BUDGET_MS: u64 = 8;
+/// What a frame may spend on the item list when a screen opens before the ticks have read it all.
+const LIST_BUDGET_MS: u64 = 20;
 
 impl State {
     fn new() -> Self {
@@ -374,6 +378,7 @@ impl State {
             typing_elsewhere: false,
             page: 0,
             items: None,
+            item_build: None,
             tooltips_filled: false,
             tags_filled: false,
             filter: None,
@@ -477,7 +482,11 @@ impl State {
     /// The recipe a recipe bookmark names, in this game's recipe index (None when it is gone:
     /// the bookmark stays and still draws its item).
     fn recipe_of_mark(&mut self, host: &dyn ClientHost, m: &RecipeMark) -> Option<usize> {
-        self.ensure_recipes(host);
+        self.ensure_recipes();
+        if !self.items_ready() {
+            // A miss would be remembered: asked again once the list is there.
+            return None;
+        }
         let cat = self.registry.index(&m.category)?;
         // 0.4.3: only that recipe is read (once; a miss is remembered).
         let deadline = host.millis().saturating_add(LOOKUP_BUDGET_MS);
@@ -488,8 +497,8 @@ impl State {
     }
 
     /// Opens exactly recipe `ri` (R or a click on its bookmark), as JEI opens a recipe bookmark.
-    fn open_recipe(&mut self, host: &dyn ClientHost, ri: usize) -> bool {
-        self.ensure_recipes(host);
+    fn open_recipe(&mut self, ri: usize) -> bool {
+        self.ensure_recipes();
         let Some(rec) = self.recipes.as_ref().and_then(|i| i.recs.get(ri)) else { return false };
         let Some(d) = rec.outputs.iter().chain(&rec.inputs).find_map(|a| a.first()) else { return false };
         let subject = Subject::of(d);
@@ -502,12 +511,12 @@ impl State {
     /// R or U over a bookmark-panel entry: a recipe bookmark's R opens its recipe; anything
     /// else looks up the item drawn. False when nothing opened.
     fn lookup_key(&mut self, host: &dyn ClientHost, key: &str, d: &Disp, mode: Mode) -> bool {
-        self.ensure_recipes(host);
+        self.ensure_recipes();
         if mode == Mode::Recipes
             && let Some(Mark::Recipe(m)) = Mark::of(key)
             && let Some(ri) = self.recipe_of_mark(host, &m)
         {
-            return self.open_recipe(host, ri);
+            return self.open_recipe(ri);
         }
         self.lookup(host, Subject::of(d), mode)
     }
@@ -698,29 +707,45 @@ impl State {
         self.visible.unwrap_or_else(|| host.setting_bool("lista_visible").unwrap_or(true))
     }
 
-    /// Builds the item list if there is none, in one go as 0.4.0 did (it appears on the first
-    /// frame; 0.4.2 spread it over frames and showed nothing until it was done).
-    fn ensure_items(&mut self, host: &dyn ClientHost) {
-        if self.items.as_ref().is_none_or(Vec::is_empty) {
-            let names = MOD_NAMES.lock().ok().and_then(|g| g.clone()).unwrap_or_default();
-            self.items = Some(index::build_items(host, &names));
-            self.filter = None;
-            self.tooltips_filled = false;
-            self.tags_filled = false;
-            self.tabs_filled = false;
-            self.tooltip_pos = 0;
-            self.tab_pos = 0;
-            self.sort = None;
-            self.sort_waiting = false;
-            self.comp_names = None;
-            self.comp_text = None;
-            self.uid_cache.clear();
+    /// Whether the item list has been read.
+    fn items_ready(&self) -> bool {
+        self.items.as_ref().is_some_and(|items| !items.is_empty())
+    }
+
+    /// Reads the item list for `budget_ms`; true once it is complete. The client ticks begin it
+    /// when the player enters a world, so it is there before a screen opens: read in one go it
+    /// took over 80 ms with 27 mods, and Horizon stops a mod whose call takes 100 ms.
+    fn read_items(&mut self, host: &dyn ClientHost, budget_ms: u64) -> bool {
+        if self.items_ready() {
+            return true;
         }
+        let deadline = host.millis().saturating_add(budget_ms);
+        let names = MOD_NAMES.lock().ok().and_then(|g| g.clone()).unwrap_or_default();
+        let mut build = self.item_build.take().unwrap_or_else(index::ItemBuild::new);
+        // A step ends early after each of its first two readings.
+        while !build.step(host, &names, deadline) {
+            if host.millis() >= deadline {
+                self.item_build = Some(build);
+                return false;
+            }
+        }
+        self.items = Some(build.finish());
+        self.filter = None;
+        self.tooltips_filled = false;
+        self.tags_filled = false;
+        self.tabs_filled = false;
+        self.tooltip_pos = 0;
+        self.tab_pos = 0;
+        self.sort = None;
+        self.sort_waiting = false;
+        self.comp_names = None;
+        self.comp_text = None;
+        self.uid_cache.clear();
+        true
     }
 
     /// 0.4.3: the recipe index, empty until lookups fill it (cheap: nothing is read here).
-    fn ensure_recipes(&mut self, host: &dyn ClientHost) {
-        self.ensure_items(host);
+    fn ensure_recipes(&mut self) {
         if self.recipes.is_none() {
             self.recipes = Some(index::build_recipes(&self.registry));
             self.recipe_work.clear();
@@ -735,7 +760,11 @@ impl State {
     }
 
     /// 0.4.3: runs one piece of recipe reading until `deadline`; true when it is complete.
+    /// The recipes of an item or a category wait for the item list.
     fn run_work(&mut self, host: &dyn ClientHost, w: &Work, deadline: u64) -> bool {
+        if *w != Work::TagNames && !self.items_ready() {
+            return false;
+        }
         let Some(mut idx) = self.recipes.take() else { return true };
         let items = self.items.as_deref().unwrap_or(&[]);
         let done = match w {
@@ -756,7 +785,7 @@ impl State {
     /// 0.4.3: what a lookup of `subject` reads, until `deadline`. True when complete; when not,
     /// the rest is queued for the background.
     fn read_for(&mut self, host: &dyn ClientHost, subject: &Subject, mode: Mode, deadline: u64) -> bool {
-        self.ensure_recipes(host);
+        self.ensure_recipes();
         let id = subject.key.id(host);
         let w = Work::Key(subject.key, id.clone());
         let mut done = self.run_work(host, &w, deadline);
@@ -857,6 +886,9 @@ impl State {
     /// world loads) the game's recipe lists one type per tick, then the tag names the recipes
     /// use, so the first lookups have little to read. Each step is one host call or a slice.
     fn tick_work(&mut self, host: &dyn ClientHost) {
+        if !self.read_items(host, TICK_BUDGET_MS) {
+            return;
+        }
         self.pump(host, TICK_BUDGET_MS);
         if !self.recipe_work.is_empty() {
             return;
@@ -898,7 +930,6 @@ impl State {
 
     /// The list's entries the search lets through.
     fn filtered(&mut self, host: &dyn ClientHost) -> &[usize] {
-        self.ensure_items(host);
         // The `orden` setting: (re)sort when it changed (polled; a change applies next frame).
         let want = SortOrder::from_choice(host.setting_choice("orden"));
         if self.sort != Some(want) {
@@ -929,7 +960,7 @@ impl State {
                 self.want_tooltips = true;
             }
             if query.uses(search::Field::Tag) && !self.tags_filled {
-                self.ensure_recipes(host);
+                self.ensure_recipes();
                 // 0.4.3: the recipes' tag names are a walk over their JSON (prefetched in the
                 // background); until it is done, the common tags.
                 let deadline = host.millis().saturating_add(DRAW_BUDGET_MS);
@@ -1067,7 +1098,7 @@ impl State {
     /// 0.4.3: the categories are read as far as this call allows; the rest comes in in the
     /// background and the view grows, with no message.
     fn show_category(&mut self, host: &dyn ClientHost, cat: Option<usize>) {
-        self.ensure_recipes(host);
+        self.ensure_recipes();
         let deadline = host.millis().saturating_add(LOOKUP_BUDGET_MS);
         let cats: Vec<usize> = match cat {
             Some(c) => vec![c],
@@ -1460,9 +1491,9 @@ impl State {
         // Vanilla handlers keep precedence over declarations.
         self.target = transfer::target_for_screen(screen.id, screen.menu, screen.slots)
             .or_else(|| self.transfer_targets.as_ref().and_then(|r| r.target(screen.id, screen.menu)));
-        // The list, built on the first frame as in 0.4.0; then a little background work
+        // The rest of the list, when the ticks haven't read it all; then a little background work
         // (0.4.3: recipe reading a lookup left unfinished, tooltips and tabs for searches).
-        self.ensure_items(host);
+        self.read_items(host, LIST_BUDGET_MS);
         self.pump(host, DRAW_BUDGET_MS);
         let millis = host.millis();
         let mut tooltip: Option<Vec<Text>> = None;
@@ -1661,7 +1692,6 @@ impl State {
         if self.comp_text.as_deref() == Some(self.search.as_str()) {
             return;
         }
-        self.ensure_items(host);
         let modes = config::search_modes(host);
         let on = |m: search::SearchMode| m != search::SearchMode::Disabled;
         let prefixes: Vec<completion::Prefix> = completion::PREFIXES
@@ -1699,7 +1729,7 @@ impl State {
                 }
             }
             Some('#') => {
-                self.ensure_recipes(host);
+                self.ensure_recipes();
                 // 0.4.3: the recipes' tag names (prefetched in the background); asked again
                 // once they are all in.
                 let deadline = host.millis().saturating_add(DRAW_BUDGET_MS);
