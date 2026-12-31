@@ -38,7 +38,7 @@ mod transfer;
 
 use index::{Disp, Entry, RecipeIndex};
 use bookmarks::{Bookmarks, Mark, RecipeMark};
-use cheat::{CheatReply, CheatRequest, CheatSlotRequest, ClickAction};
+use cheat::{CheatReply, CheatRequest, CheatSlotRequest, ClickAction, RemoteAction};
 use sort::SortOrder;
 use layout::{BookmarkLayout, OverlayLayout, Rect};
 use recipes::{Deco, Lookup, Mode, Registry, View};
@@ -94,6 +94,9 @@ static MOD_NAMES: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
 /// The cheat payloads' tokens, handed out at registration (replaced on a reload).
 static CHEAT_UP: Mutex<Option<ToServer<CheatRequest>>> = Mutex::new(None);
 static CHEAT_DOWN: Mutex<Option<ToClient<CheatReply>>> = Mutex::new(None);
+/// Server → client cross-mod lookup/bookmark requests from `/jei recipe|uses|bookmark <item>`.
+static ACTION_DOWN: Mutex<Option<ToClient<RemoteAction>>> = Mutex::new(None);
+static ACTION_INBOX: Mutex<Vec<RemoteAction>> = Mutex::new(Vec::new());
 /// 0.3.2: an ingredient dragged onto a slot in cheat mode.
 static CHEAT_SLOT_UP: Mutex<Option<ToServer<CheatSlotRequest>>> = Mutex::new(None);
 /// The server's answers, received on the network side and read on the next client tick.
@@ -1160,6 +1163,12 @@ fn our_screen(screen: &ScreenView<'_>) -> bool {
     matches!(screen.id, "inventory" | "creative")
 }
 
+/// True on JEI's standard screens, or on any screen while a modal recipe view opened via
+/// `/jei recipe|uses <item>` is active.
+fn our_screen_or_view(screen: &ScreenView<'_>) -> bool {
+    our_screen(screen) || with_state(|s| s.view.is_some()) == Some(true)
+}
+
 // ------------------------------------------------------------------------------- text
 
 /// English fallbacks for when the language files are not loaded.
@@ -1472,6 +1481,12 @@ impl State {
 
         if self.view.is_some() {
             tooltip = self.draw_view(host, draw, gui, mouse, millis);
+            if !our_screen(screen) {
+                if let Some(lines) = tooltip {
+                    let _ = draw.gui_tooltip(&lines, mouse);
+                }
+                return;
+            }
         } else {
             self.frame = None;
             self.catalyst_rect = None;
@@ -3361,6 +3376,34 @@ fn client_tick(host: &mut dyn ClientHost) {
         }
     }
     let replies = INBOX.try_lock().map(|mut g| std::mem::take(&mut *g)).unwrap_or_default();
+    let actions = ACTION_INBOX.try_lock().map(|mut g| std::mem::take(&mut *g)).unwrap_or_default();
+    for act in actions {
+        let Ok(id) = Identifier::parse(&act.item) else {
+            continue;
+        };
+        let Some(key) = host.item_key(&id) else {
+            continue;
+        };
+        let subject = Subject::plain(key);
+        match act.action.0 {
+            cheat::ACT_REMOTE_RECIPE => {
+                with_state(|s| {
+                    s.ensure_items(&*host);
+                    s.lookup(&*host, subject, Mode::Recipes);
+                });
+            }
+            cheat::ACT_REMOTE_USES => {
+                with_state(|s| {
+                    s.ensure_items(&*host);
+                    s.lookup(&*host, subject, Mode::Uses);
+                });
+            }
+            cheat::ACT_REMOTE_BOOKMARK => {
+                with_state(|s| s.toggle_bookmark(&*host, &subject));
+            }
+            _ => {}
+        }
+    }
     for r in replies {
         match r.status.0 {
             cheat::REPLY_ALLOWED => {
@@ -3603,6 +3646,12 @@ impl Hooks for Mod {
                 }
                 Ok(())
             });
+            let action_down = view.play_to_client_typed::<RemoteAction>(PayloadId(format!("{MOD_ID}:remote_action")), |act, _| {
+                if let Ok(mut g) = ACTION_INBOX.lock() {
+                    g.push(act);
+                }
+                Ok(())
+            });
             let slot_up = view.play_to_server_typed::<CheatSlotRequest>(PayloadId(format!("{MOD_ID}:cheat_slot")), serve_cheat_slot);
             if let Ok(mut g) = CHEAT_UP.lock() {
                 *g = Some(up);
@@ -3613,10 +3662,47 @@ impl Hooks for Mod {
             if let Ok(mut g) = CHEAT_DOWN.lock() {
                 *g = Some(down);
             }
+            if let Ok(mut g) = ACTION_DOWN.lock() {
+                *g = Some(action_down);
+            }
         }
         // 0.4.0: JEI's settings and key bindings.
         config::register(r);
         keys::register(r);
+    }
+
+    fn register_commands(&self, _host: &mut dyn ServerHost, event: &mut RegisterCommandsEvent<'_>) {
+        event.commands.push(Command::new("jei recipe <item:text>"));
+        event.commands.push(Command::new("jei uses <item:text>"));
+        event.commands.push(Command::new("jei bookmark <item:text>"));
+    }
+
+    fn run_mod_command(&self, host: &mut dyn ServerHost, event: &mut RunModCommandEvent<'_>) -> Flow {
+        let literals: Vec<&str> = event.command.literals.iter().map(String::as_str).collect();
+        let action = match literals.as_slice() {
+            ["jei", "recipe"] => cheat::ACT_REMOTE_RECIPE,
+            ["jei", "uses"] => cheat::ACT_REMOTE_USES,
+            ["jei", "bookmark"] => cheat::ACT_REMOTE_BOOKMARK,
+            _ => return Flow::Continue,
+        };
+        let Some(player) = event.command.player().or(match event.source {
+            CommandSource::Player { player, .. } => Some(*player),
+            _ => None,
+        }) else {
+            return Flow::Cancel;
+        };
+        let Some(CommandArgumentValue::String(raw)) = event.command.argument("item") else {
+            return Flow::Cancel;
+        };
+        let Some(item) = cheat::parse_remote_item_id(raw) else {
+            let _ = player.tell(host, styled(format!("[JEI] Invalid item id: {raw}"), "red", false));
+            return Flow::Cancel;
+        };
+        let Some(down) = ACTION_DOWN.lock().ok().and_then(|g| g.clone()) else {
+            return Flow::Cancel;
+        };
+        let _ = down.send(host, player, &RemoteAction { action: VarInt(action), item });
+        Flow::Cancel
     }
 
     /// 0.3.4: the list and the bookmarks draw before the screen's tooltips and carried stack
@@ -3630,7 +3716,7 @@ impl Hooks for Mod {
 
     /// The recipe view is modal: it draws over everything, the screen's tooltips included.
     fn screen_render_post(&self, host: &dyn ClientHost, event: &mut ScreenRenderPostEvent<'_>) {
-        if !our_screen(event.screen) {
+        if !our_screen_or_view(event.screen) {
             return;
         }
         with_state(|s| if s.view.is_some() || s.press.as_ref().is_some_and(|p| p.dragging) { s.draw(host, &mut *event.draw, event.screen) });
@@ -3646,14 +3732,14 @@ impl Hooks for Mod {
     }
 
     fn screen_key_pressed_pre(&self, host: &dyn ClientHost, event: &mut ScreenKeyPressedPreEvent<'_>) -> Flow {
-        if !our_screen(event.screen) {
+        if !our_screen_or_view(event.screen) {
             return Flow::Continue;
         }
         if with_state(|s| s.on_key(host, event.screen, event.key, event.modifiers)) == Some(true) { Flow::Cancel } else { Flow::Continue }
     }
 
     fn screen_char_typed_pre(&self, _host: &dyn ClientHost, event: &mut ScreenCharTypedPreEvent<'_>) -> Flow {
-        if !our_screen(event.screen) {
+        if !our_screen_or_view(event.screen) {
             return Flow::Continue;
         }
         let c = event.c;
@@ -3676,14 +3762,14 @@ impl Hooks for Mod {
     }
 
     fn screen_mouse_button_pressed_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseButtonPressedPreEvent<'_>) -> Flow {
-        if !our_screen(event.screen) {
+        if !our_screen_or_view(event.screen) {
             return Flow::Continue;
         }
         if with_state(|s| s.on_click(host, event.screen.mouse, event.button, event.modifiers)) == Some(true) { Flow::Cancel } else { Flow::Continue }
     }
 
     fn screen_mouse_button_released_pre(&self, host: &dyn ClientHost, event: &mut ScreenMouseButtonReleasedPreEvent<'_>) -> Flow {
-        if !our_screen(event.screen) {
+        if !our_screen_or_view(event.screen) {
             return Flow::Continue;
         }
         // Cancelled only when its press was ours (and so cancelled), as the SDK asks.
@@ -3691,14 +3777,14 @@ impl Hooks for Mod {
     }
 
     fn screen_mouse_dragged_pre(&self, _host: &dyn ClientHost, event: &mut ScreenMouseDraggedPreEvent<'_>) -> Flow {
-        if !our_screen(event.screen) {
+        if !our_screen_or_view(event.screen) {
             return Flow::Continue;
         }
         if with_state(|s| s.on_drag(event.screen.mouse)) == Some(true) { Flow::Cancel } else { Flow::Continue }
     }
 
     fn screen_mouse_scrolled_pre(&self, _host: &dyn ClientHost, event: &mut ScreenMouseScrolledPreEvent<'_>) -> Flow {
-        if !our_screen(event.screen) {
+        if !our_screen_or_view(event.screen) {
             return Flow::Continue;
         }
         let shift = _host.modifiers().shift();
