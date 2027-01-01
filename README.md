@@ -121,7 +121,7 @@ cargo horizon-mod build --wasm
 - Descripción del mod limpia (ya no empieza con «0.4.3:»).
 - Tests al día: clic central en modo trampa y la página Item Tags. 58/58 pasan.
 
-Historial anterior en los archivos `README_0.4.x.md`.
+Historial anterior (0.4.6 y antes) en [Releases](https://github.com/redere1234/jei-horizon/releases) y en el historial de git.
 
 ### 🙌 Créditos
 
@@ -225,7 +225,7 @@ cargo horizon-mod build --wasm
 - Clean mod description (no longer starts with "0.4.3:").
 - Tests updated for middle-click cheat and the Item Tags page. 58/58 pass.
 
-Earlier history in the `README_0.4.x.md` files.
+Earlier history (0.4.6 and before) in [Releases](https://github.com/redere1234/jei-horizon/releases) and the git history.
 
 ### 🙌 Credits
 
