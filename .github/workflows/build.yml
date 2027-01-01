@@ -21,8 +21,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - name: nightly-2026-12-24
-            horizon_commit: ee172b7b26ebc080a62d0914363e5e3c4de68c84
+          - name: nightly-2026-12-31
+            horizon_commit: b7fad5b4222906033b3a3621924169e9256b1eee
             mode: sdk
             asset_suffix: ""
     steps:
@@ -71,7 +71,11 @@ jobs:
 
       - name: Compilar el mod
         working-directory: ${{ steps.prep.outputs.dir }}
-        run: cargo horizon-mod build --wasm
+        run: |
+          cargo horizon-mod build --wasm 2>&1 | tee "$RUNNER_TEMP/build.log"
+          if grep -q "no uses table packed" "$RUNNER_TEMP/build.log"; then
+            echo "::error::El .hmod no lleva uses.json (tabla de usos de la API)"; exit 1
+          fi
 
       - name: Ejecutar tests
         working-directory: ${{ steps.prep.outputs.dir }}
@@ -84,6 +88,7 @@ jobs:
           out="jei_horizon-${version}${{ matrix.asset_suffix }}.hmod"
           cp target/horizon-mod/jei_horizon.hmod "$GITHUB_WORKSPACE/$out"
           cargo horizon-mod check "$GITHUB_WORKSPACE/$out"
+          cargo horizon-mod fits "$GITHUB_WORKSPACE/$out" || echo "::warning::fits terminó con código $?"
           (cd "$GITHUB_WORKSPACE" && sha256sum "$out" | tee "$out.sha256")
           echo "OUT=$out" >> "$GITHUB_ENV"
 

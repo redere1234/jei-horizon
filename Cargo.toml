@@ -1,6 +1,6 @@
 [package]
 name = "jei-horizon"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2024"
 license = "MIT"
 description = "Port de Just Enough Items (JEI) a Horizon: lista de ítems junto al inventario con buscador, recetas (R) y usos (U), marcadores (A), transferencia de recetas, arrastrar ingredientes y modo trampa. Original JEI by mezz (MIT); Horizon port by Dinorap4009 / Hark."
@@ -15,6 +15,6 @@ horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
 
 # The SDK build this mod is made for: `cargo horizon-mod update` moves it.
 [package.metadata.horizon]
-sdk = "ee172b7b26ebc080a62d0914363e5e3c4de68c84"
+sdk = "b7fad5b4222906033b3a3621924169e9256b1eee"
 
 [workspace]
