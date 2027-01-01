@@ -2,7 +2,7 @@
 //! client and the mod's server side, and the commands used on a server without this mod.
 //!
 //! How items are given (the SDK path chosen):
-//! - The mod is `side = "both"`. Its server side answers two optional typed payloads:
+//! - The mod is `side = "both_optional"` (0.5.5; `link`). Its server side answers optional typed payloads:
 //!   `jei_horizon:cheat` (client → server: ask, give or delete) and `jei_horizon:cheat_reply`
 //!   (server → client). The server checks the player's permission itself (operator level 2 or
 //!   creative, as JEI's default), gives with `PlayerRef::give_stack` (as `/give` does) and
@@ -175,6 +175,12 @@ pub fn block_slot_command(uuid: u128, pos: [i32; 3], slot: usize, item: &str, co
 }
 
 /// The server's rule: an operator (level 2, the `/give` level) or a creative player.
+/// 0.5.5: the actions a server half acts on. Any other code (a newer client's) is ignored
+/// instead of being taken for a delete, so a future action can never empty a cursor by mistake.
+pub fn known_action(action: i32) -> bool {
+    matches!(action, ACT_QUERY | ACT_GIVE | ACT_DELETE | ACT_GIVE_CURSOR)
+}
+
 pub fn may_cheat(permission_level: Option<u8>, creative: Option<bool>) -> bool {
     permission_level.unwrap_or(0) >= 2 || creative.unwrap_or(false)
 }
@@ -234,6 +240,15 @@ pub fn fallback_delete_command() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unknown_actions_are_ignored() {
+        for a in [ACT_QUERY, ACT_GIVE, ACT_DELETE, ACT_GIVE_CURSOR] {
+            assert!(known_action(a));
+        }
+        assert!(!known_action(4));
+        assert!(!known_action(-1));
+    }
 
     #[test]
     fn clicks_map_to_lookups_or_amounts() {

@@ -31,6 +31,8 @@ mod index;
 #[cfg(target_arch = "wasm32")]
 mod pages;
 mod layout;
+mod link;
+mod machines;
 mod recipe_gui;
 mod recipes;
 mod search;
@@ -50,21 +52,54 @@ const MOD_ID: &str = "jei_horizon";
 /// The hidden items' file, beside `bookmarks.txt` (same format).
 const HIDDEN_FILE: &str = "hidden.txt";
 
-/// Our textures, copied from JEI's `textures/gui/sprites` (MIT). A name that already has a
-/// namespace (`minecraft:container/slot`) is one of the game's own GUI sprites, drawn from
-/// the player's copy of the game: we ship none of its pixels.
+/// Our textures, copied from JEI's `textures/gui/sprites` (MIT). A name with a namespace
+/// (`minecraft:...`) is the game's own sprite, drawn from the player's copy.
 fn sprite_name(name: &str) -> String {
-    if name.contains(':') {
-        name.to_string()
-    } else {
-        format!("{MOD_ID}:gui/sprites/{name}")
+    if name.contains(':') { name.to_string() } else { format!("{MOD_ID}:gui/sprites/{name}") }
+}
+
+/// Hub: our own flame, 14x14, drawn with fills (the registry refuses copies of the game's).
+/// `r` red, `o` orange, `y` yellow, `w` pale core; the unlit flame is the same shape in grey.
+const FLAME: [&str; 14] = [
+    "......r.......",
+    ".....ro.......",
+    ".....oor......",
+    "....royo...r..",
+    "...royyo..ro..",
+    "..r.oyyor.oo..",
+    "..roywyyo.yo..",
+    ".royywwyorooo.",
+    ".oyywwwyyoyyo.",
+    "royywwwwyyyyor",
+    "oyywwwwwwwyyyo",
+    "oyywwwwwwwwyyo",
+    ".oyyywwwwyyyo.",
+    "..ooyyyyyyoo..",
+];
+
+fn flame(draw: &mut dyn DrawContext, at: [f32; 2], from_row: usize, lit: bool) {
+    for (y, row) in FLAME.iter().enumerate().skip(from_row) {
+        for (x, c) in row.bytes().enumerate() {
+            let argb = match (lit, c) {
+                (_, b'.') => continue,
+                (false, _) => 0xFF8B_8B8B,
+                (true, b'r') => 0xFFD0_3A1C,
+                (true, b'o') => 0xFFF0_8A1E,
+                (true, b'y') => 0xFFFF_D23C,
+                (true, _) => 0xFFFF_F6B0,
+            };
+            draw.fill([at[0] + x as f32, at[1] + y as f32, 1.0, 1.0], argb);
+        }
     }
 }
 
-/// The game's lit furnace flame (14x14), drawn for JEI's furnace flame.
-const GAME_FLAME: &str = "minecraft:container/smoker/lit_progress";
-/// The unlit flame: the game's flame at this alpha, faint on the grey recipe background.
-const GAME_FLAME_UNLIT_TINT: u32 = 0x50FF_FFFF;
+/// Hub: our own scrollbar handle, a raised grey block (the registry refuses copies of the game's).
+fn scroll_marker(draw: &mut dyn DrawContext, r: Rect) {
+    draw.fill([r.x, r.y, r.w, r.h], 0xFF37_3737);
+    draw.fill([r.x, r.y, r.w - 1.0, r.h - 1.0], 0xFFFF_FFFF);
+    draw.fill([r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0], 0xFF8B_8B8B);
+    draw.fill([r.x + 1.0, r.y + 1.0, r.w - 3.0, r.h - 3.0], 0xFFC6_C6C6);
+}
 
 /// Nine-slice textures: `(name, [w, h], [left, right, top, bottom])`, from JEI's `.mcmeta`.
 const GUI_BACKGROUND: (&str, [f32; 2], [f32; 4]) = ("gui_background", [64.0, 64.0], [16.0, 16.0, 16.0, 16.0]);
@@ -84,8 +119,6 @@ const RECIPE_PREVIEW_BACKGROUND: (&str, [f32; 2], [f32; 4]) = ("recipe_preview_b
 const RECIPE_OPTIONS_TAB: (&str, [f32; 2], [f32; 4]) = ("recipe_options_tab", [28.0, 28.0], [8.0, 9.0, 8.0, 8.0]);
 const RECIPE_CATALYST_SLOT: (&str, [f32; 2], [f32; 4]) = ("recipe_catalyst_slot_background", [18.0, 18.0], [4.0, 4.0, 4.0, 4.0]);
 const SCROLLBAR_BACKGROUND: (&str, [f32; 2], [f32; 4]) = ("scrollbar_background", [14.0, 50.0], [6.0, 6.0, 6.0, 6.0]);
-/// The game's stonecutter scroller (12x15), sliced as JEI slices its marker.
-const SCROLLBAR_MARKER: (&str, [f32; 2], [f32; 4]) = ("minecraft:container/stonecutter/scroller", [12.0, 15.0], [2.0, 2.0, 2.0, 1.0]);
 const COMPLETION_BACKGROUND: (&str, [f32; 2], [f32; 4]) = ("completion_overlay_background", [20.0, 20.0], [1.0, 1.0, 1.0, 1.0]);
 /// JEI's 13-pixel buttons.
 const BTN_H: f32 = recipe_gui::BTN;
@@ -177,6 +210,8 @@ fn subject_from_uid(host: &dyn Host, uid: &str) -> Option<Subject> {
 /// Something drawn last frame that the pointer can act on.
 #[derive(Clone)]
 enum Hit {
+    /// Hub: hides or shows JEI.
+    ToggleButton,
     Stack(Disp),
     ListPrev,
     ListNext,
@@ -310,6 +345,10 @@ struct State {
     bookmark_page: usize,
     bookmark_overlay: Option<BookmarkLayout>,
     cheat: Cheat,
+    /// 0.5.5: whether the server runs this mod's server half (`link`).
+    link: link::Link,
+    /// 0.5.5: when the pending cheat-mode query went out (`link::REPLY_TIMEOUT_MS`).
+    cheat_sent_ms: Option<u64>,
     outbox: Vec<Out>,
     /// The screen recipes can be moved into, as of the last frame.
     target: Option<Target>,
@@ -387,7 +426,7 @@ const LIST_BUDGET_MS: u64 = 20;
 impl State {
     fn new() -> Self {
         Self {
-            registry: Registry::vanilla(),
+            registry: Registry::with_machines(),
             visible: None,
             search: String::new(),
             search_focused: false,
@@ -424,6 +463,8 @@ impl State {
             bookmark_page: 0,
             bookmark_overlay: None,
             cheat: Cheat::Off,
+            link: link::Link::Unknown,
+            cheat_sent_ms: None,
             outbox: Vec::new(),
             target: None,
             transfer_targets: None,
@@ -1289,6 +1330,40 @@ fn fallback(key: &str) -> &'static str {
         "jei_horizon.givemode.mouse_pickup" => "Mouse Pickup",
         "gui.jei.category.tagInformation.item" => "Item Tags",
         "gui.jei.category.tagInformation" => "%s Tags",
+        "jei_horizon.create.mechanical_crafting" => "Mechanical Crafting",
+        "jei_horizon.create.pressing" => "Pressing",
+        "jei_horizon.create.mixing" => "Mixing",
+        "jei_horizon.create.compacting" => "Compacting",
+        "jei_horizon.create.deploying" => "Deploying",
+        "jei_horizon.create.cutting" => "Sawing",
+        "jei_horizon.create.crushing" => "Crushing",
+        "jei_horizon.create.milling" => "Milling",
+        "jei_horizon.create.splashing" => "Bulk Washing",
+        "jei_horizon.create.haunting" => "Bulk Haunting",
+        "jei_horizon.create.filling" => "Filling by Spout",
+        "jei_horizon.create.emptying" => "Item Draining",
+        "jei_horizon.create.item_application" => "Item Application",
+        "jei_horizon.create.sandpaper_polishing" => "Sandpaper Polishing",
+        "jei_horizon.create.sequenced_assembly" => "Sequenced Assembly",
+        "jei_horizon.create.chance" => "%s%%",
+        "jei_horizon.create.fluid_in" => "Needs: %s, %s mB",
+        "jei_horizon.create.fluid_out" => "Gives: %s, %s mB",
+        "jei_horizon.create.fluid" => "%s, %s mB",
+        "jei_horizon.create.heated" => "Needs a lit Blaze Burner",
+        "jei_horizon.create.superheated" => "Needs a superheated Burner",
+        "jei_horizon.create.keeps_tool" => "The tool is not used up",
+        "jei_horizon.create.by_water" => "Fan blowing through water",
+        "jei_horizon.create.by_soul_fire" => "Fan through soul fire",
+        "jei_horizon.create.by_hand" => "Right-click the placed block",
+        "jei_horizon.create.steps" => "%s",
+        "jei_horizon.create.loops" => "Repeat the steps: %s",
+        "jei_horizon.toggle.hide" => "Hide JEI",
+        "jei_horizon.toggle.show" => "Show JEI",
+        "jei_horizon.toggle.key" => "Or press %s",
+        "jei_horizon.server.full" => "Server: JEI for Horizon installed (full mode)",
+        "jei_horizon.server.client_only" => "Server without JEI for Horizon: client-only mode",
+        "jei_horizon.cheat.timeout" => "The server's JEI did not answer: cheat mode uses /give, which needs operator status.",
+        "jei_horizon.create.block_tag" => "Any block tagged %s",
         _ => "",
     }
 }
@@ -1553,10 +1628,13 @@ impl State {
             let left = host.setting_bool("lista_izquierda").unwrap_or(false);
             let p = if left { panel.mirrored(gui[0]) } else { panel };
             let l = layout::overlay_with(gui, p, &[], config::max_columns(host), config::max_rows(host)).map(|l| if left { l.mirrored(gui[0]) } else { l });
-            if let Some(l) = l
-                && let Some(t) = self.draw_config_button(host, draw, l.cheat_button, mouse)
-            {
-                tooltip = Some(t);
+            if let Some(l) = l {
+                if let Some(t) = self.draw_config_button(host, draw, l.cheat_button, mouse) {
+                    tooltip = Some(t);
+                }
+                if let Some(t) = self.draw_toggle_button(host, draw, l.toggle_button, mouse) {
+                    tooltip = Some(t);
+                }
             }
         }
         if visible {
@@ -1578,10 +1656,13 @@ impl State {
             let left = host.setting_bool("lista_izquierda").unwrap_or(false);
             let (panel, exclusions) = if left { (panel.mirrored(gui[0]), exclusions.iter().map(|e| e.mirrored(gui[0])).collect()) } else { (panel, exclusions) };
             self.overlay = layout::overlay_with(gui, panel, &exclusions, config::max_columns(host), config::max_rows(host)).map(|l| if left { l.mirrored(gui[0]) } else { l });
-            if let Some(l) = self.overlay.clone()
-                && let Some(t) = self.draw_list(host, draw, &l, mouse)
-            {
-                tooltip = Some(t);
+            if let Some(l) = self.overlay.clone() {
+                if let Some(t) = self.draw_list(host, draw, &l, mouse) {
+                    tooltip = Some(t);
+                }
+                if let Some(t) = self.draw_toggle_button(host, draw, l.toggle_button, mouse) {
+                    tooltip = Some(t);
+                }
             }
             let count = self.ensure_bookmarks(host).len();
             if self.bookmarks_shown {
@@ -2006,6 +2087,28 @@ impl State {
     }
 
     /// JEI's config button and, when open, its quick menu above it.
+    /// Hub: the button that hides JEI (list, search and bookmarks) and shows it again. It stays
+    /// on the screen while JEI is hidden; the choice is kept between games.
+    fn draw_toggle_button(&mut self, host: &dyn ClientHost, draw: &mut dyn DrawContext, b: Rect, mouse: [f32; 2]) -> Option<Vec<Text>> {
+        // The config button's quick menu may lie over it.
+        if self.quick_menu && self.quick_rect.is_some_and(|q| q.intersects(&b)) {
+            return None;
+        }
+        let on = self.visible(host);
+        let hovered = b.contains(mouse);
+        nine(draw, if hovered { BUTTON_HOVER } else { BUTTON }, b);
+        sprite(draw, if on { "icons/overlay_shown" } else { "icons/overlay_hidden" }, 16.0, 16.0, [b.x + 1.0, b.y + 1.0]);
+        self.hits.push((b, Hit::ToggleButton));
+        if !hovered {
+            return None;
+        }
+        let mut lines = vec![Text::literal(tr(host, if on { "jei_horizon.toggle.hide" } else { "jei_horizon.toggle.show" }, &[]))];
+        if let Some(n) = keys::name(host, "toggleOverlay") {
+            lines.push(styled(tr(host, "jei_horizon.toggle.key", &[n]), "gray", false));
+        }
+        Some(lines)
+    }
+
     fn draw_config_button(&mut self, host: &dyn ClientHost, draw: &mut dyn DrawContext, b: Rect, mouse: [f32; 2]) -> Option<Vec<Text>> {
         let mut tooltip = None;
         let hovered = b.contains(mouse);
@@ -2028,6 +2131,10 @@ impl State {
                 Cheat::Pending => lines.push(styled(tr(host, "jei_horizon.cheat.button.pending", &[]), "gold", false)),
                 Cheat::Server => lines.push(styled(tr(host, "jei_horizon.cheat.button.on", &[]), "red", false)),
                 Cheat::Commands => lines.push(styled(tr(host, "jei_horizon.cheat.button.commands", &[]), "red", false)),
+            }
+            // 0.5.5: whether the server has JEI's server half, or the mod works client-only.
+            if let Some(key) = link::status_key(self.link) {
+                lines.push(styled(tr(host, key, &[]), "gray", false));
             }
             if self.cheat != Cheat::Off {
                 let how = match keys::name(host, "toggleCheatMode") {
@@ -2386,7 +2493,7 @@ impl State {
             let inner = bar.h - 2.0;
             let mh = (inner * rows as f32 / total_rows as f32).max(15.0).floor();
             let my = bar.y + 1.0 + ((inner - mh) * scroll as f32 / max_scroll as f32).floor();
-            nine(draw, SCROLLBAR_MARKER, Rect::new(bar.x + 1.0, my, 12.0, mh));
+            scroll_marker(draw, Rect::new(bar.x + 1.0, my, 12.0, mh));
         }
         tooltip
     }
@@ -2732,13 +2839,12 @@ fn draw_deco(host: &dyn ClientHost, draw: &mut dyn DrawContext, deco: &Deco, o: 
         }
         Deco::Flame { x, y, animated } => {
             let at = [o[0] + x, o[1] + y];
-            // The game's own flame: faint underneath for the unlit part, then lit.
-            draw.sprite(GAME_FLAME, [0.0, 0.0, 14.0, 14.0], [at[0], at[1], 14.0, 14.0], Some(GAME_FLAME_UNLIT_TINT));
+            flame(draw, at, 0, false);
             // Burns down over 300 ticks (15 s), as JEI's furnace flame.
             let left = if *animated { 1.0 - (millis % 15_000) as f32 / 15_000.0 } else { 1.0 };
             let h = (14.0 * left).ceil();
             if h > 0.0 {
-                draw.sprite(GAME_FLAME, [0.0, 14.0 - h, 14.0, h], [at[0], at[1] + 14.0 - h, 14.0, h], None);
+                flame(draw, at, (14.0 - h) as usize, true);
             }
         }
         Deco::Shapeless { x, y } => {
@@ -2749,7 +2855,14 @@ fn draw_deco(host: &dyn ClientHost, draw: &mut dyn DrawContext, deco: &Deco, o: 
             }
         }
         Deco::Label { x, y, key, args, right } => {
-            let t = tr(host, key, args);
+            let mut t = tr(host, key, args);
+            // Hub: a long fluid name goes without its lead word rather than past the frame.
+            if key.starts_with("jei_horizon.create.fluid_") && draw.text_width(&t) > 160.0 {
+                t = tr(host, "jei_horizon.create.fluid", args);
+                if draw.text_width(&t) > 160.0 {
+                    t = truncate_to_width(draw, &t, 160.0);
+                }
+            }
             let w = draw.text_width(&t);
             let tx = if *right { o[0] + x - w } else { o[0] + x };
             draw.text(&t, [tx, o[1] + y], TEXT_GREY, false);
@@ -3156,6 +3269,13 @@ impl State {
                 }
                 true
             }
+            Some(Hit::ToggleButton) => {
+                if button == 0 {
+                    let on = self.visible(host);
+                    self.set_visible(host, !on);
+                }
+                true
+            }
             Some(Hit::BookmarkButton) => {
                 if button == 0 {
                     self.bookmarks_shown = !self.bookmarks_shown;
@@ -3335,7 +3455,9 @@ fn serve_cheat(req: CheatRequest, cx: &mut dyn IPayloadContext) -> Result<(), St
     let player = cx.player().map_err(|e| format!("{e:?}"))?;
     let status = {
         let host = cx.server_host().map_err(|e| format!("{e:?}"))?;
-        if !cheat::may_cheat(player.permission_level(&*host), player.is_creative(&*host)) {
+        if !cheat::known_action(req.action.0) {
+            None
+        } else if !cheat::may_cheat(player.permission_level(&*host), player.is_creative(&*host)) {
             Some(cheat::REPLY_DENIED)
         } else if req.action.0 == cheat::ACT_QUERY {
             Some(cheat::REPLY_ALLOWED)
@@ -3390,6 +3512,7 @@ fn client_tick(host: &mut dyn ClientHost) {
     if host.local_player().is_some() {
         with_state(|s| s.tick_work(&*host));
     }
+    update_link(host);
     let outbox = with_state(|s| std::mem::take(&mut s.outbox)).unwrap_or_default();
     let token = CHEAT_UP.lock().ok().and_then(|g| g.clone());
     for out in outbox {
@@ -3402,12 +3525,20 @@ fn client_tick(host: &mut dyn ClientHost) {
                 let _ = host.open_chat(&text);
             }
             Out::Request(req) => {
+                // 0.5.5: a server known to lack the server half goes straight to commands.
+                let client_only = with_state(|s| s.link == link::Link::ClientOnly).unwrap_or(false);
                 let sent = match &token {
+                    Some(_) if client_only => Err(PayloadSendError::UnsupportedPeer(PayloadId(format!("{MOD_ID}:cheat")))),
                     Some(t) => t.send(host, &req).map(drop),
                     None => Err(PayloadSendError::UnsupportedPeer(PayloadId(format!("{MOD_ID}:cheat")))),
                 };
                 match sent {
-                    Ok(()) => {}
+                    Ok(()) => {
+                        if req.action.0 == cheat::ACT_QUERY {
+                            let now = host.millis();
+                            with_state(|s| s.cheat_sent_ms = Some(now));
+                        }
+                    }
                     Err(PayloadSendError::UnsupportedPeer(_)) => send_fallback(host, &req),
                     Err(e) => {
                         let _ = e;
@@ -3451,6 +3582,9 @@ fn client_tick(host: &mut dyn ClientHost) {
             _ => {}
         }
     }
+    if !replies.is_empty() {
+        with_state(|s| s.cheat_sent_ms = None);
+    }
     for r in replies {
         match r.status.0 {
             cheat::REPLY_ALLOWED => {
@@ -3482,6 +3616,35 @@ fn client_tick(host: &mut dyn ClientHost) {
     }
 }
 
+/// 0.5.5: reads whether the server runs this mod's server half (see `link`), once per tick.
+/// A change (another server, a reconnect) asks again when cheat mode is on, so it continues
+/// through the right path; a cheat query the server half never answers falls back to `/give`.
+fn update_link(host: &mut dyn ClientHost) {
+    let negotiated = host.local_player().is_some() && host.server_connection_type().is_some();
+    let has = negotiated && host.has_channel(&PayloadId(format!("{MOD_ID}:cheat")));
+    let now = host.millis();
+    let timed_out = with_state(|s| {
+        let link = link::classify(negotiated, has);
+        if link != s.link {
+            s.link = link;
+            s.cheat_sent_ms = None;
+            if link != link::Link::Unknown && s.cheat != Cheat::Off {
+                s.cheat = Cheat::Off;
+                s.toggle_cheat();
+            }
+        }
+        if s.cheat == Cheat::Pending && s.cheat_sent_ms.is_some_and(|t| link::expired(t, now)) {
+            s.cheat_sent_ms = None;
+            s.cheat = Cheat::Commands;
+            return true;
+        }
+        false
+    });
+    if timed_out == Some(true) {
+        notice(host, "jei_horizon.cheat.timeout", &[], false);
+    }
+}
+
 /// Cheat mode, an ingredient dropped on a slot: the slot payload when the server has 0.3.2;
 /// a 0.3.1 server (no slot payload) gets an ordinary give; a server without this mod an
 /// `/item replace` into the player's own empty slot, else `/give`.
@@ -3500,7 +3663,9 @@ fn give_to_slot(host: &mut dyn ClientHost, req: CheatSlotRequest, fallback_comma
         return;
     }
     let token = CHEAT_SLOT_UP.lock().ok().and_then(|g| g.clone());
+    let client_only = with_state(|s| s.link == link::Link::ClientOnly).unwrap_or(false);
     let sent = match &token {
+        Some(_) if client_only => Err(PayloadSendError::UnsupportedPeer(PayloadId(format!("{MOD_ID}:cheat_slot")))),
         Some(t) => t.send(host, &req).map(drop),
         None => Err(PayloadSendError::UnsupportedPeer(PayloadId(format!("{MOD_ID}:cheat_slot")))),
     };

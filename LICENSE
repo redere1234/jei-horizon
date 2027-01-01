@@ -2,13 +2,18 @@ The MIT License (MIT)
 
 Copyright (c) 2014-2015 mezz
 Copyright (c) 2026 Dinorap4009 / Hark (Horizon port)
+Copyright (c) 2026-2027 roman25565 (parts ported from hub_jei: Create machine recipes,
+  the hide/show button and its eye icons, the drawn furnace flame and scrollbar handle)
 
 Original JEI (Just Enough Items) by mezz: https://github.com/mezz/JustEnoughItems
 Horizon port by Dinorap4009 / Hark. The mod icon, icon.png, is JEI's logo by mezz. It, the
 textures under assets/jei_horizon/textures/gui/sprites and the translated strings are taken from
 JEI 31.14.0.72 and keep this license.
-The furnace flame and the scrollbar marker are not included: the mod draws them at run time
-from the game's own sprites in the player's copy of Minecraft.
+The furnace flame and the scrollbar handle are not images: since 0.5.5 the mod draws its own
+(roman25565's, from hub_jei, https://github.com/roman25565/hub-jei-horizon, MIT) with plain fills.
+The eye icons overlay_shown.png and overlay_hidden.png under assets/jei_horizon/textures/gui/sprites/icons
+are roman25565's, from hub_jei, under this license. The mod ships no textures or data tables from
+Minecraft; recipes (Create's included) are read at run time from the installed game and mods.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

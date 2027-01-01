@@ -6,6 +6,7 @@ use std::collections::{HashMap, HashSet};
 
 use mod_api::*;
 
+use crate::machines;
 use crate::subtypes;
 
 /// The text of a tooltip element, None for an image. A macro: the SDK's `fits` scan reads a
@@ -304,7 +305,26 @@ const RECIPE_STAGES: &[&str] = &[
     "minecraft:campfire_cooking",
     "minecraft:stonecutting",
     "minecraft:smithing",
+    // Hub: Create's machines (`machines::TYPES`, in that order; checked by a test).
+    "create:mechanical_crafting",
+    "create:pressing",
+    "create:mixing",
+    "create:compacting",
+    "create:deploying",
+    "create:cutting",
+    "create:crushing",
+    "create:milling",
+    "create:splashing",
+    "create:haunting",
+    "create:filling",
+    "create:emptying",
+    "create:item_application",
+    "create:sandpaper_polishing",
+    "create:sequenced_assembly",
 ];
+
+/// The first machine stage; the ones before are vanilla's.
+const MACHINE_STAGES: usize = 7;
 
 /// Work done against a deadline: the first unit always runs, the next only while time is left.
 struct Clock<'a> {
@@ -492,6 +512,12 @@ impl RecipeIndex {
                     return false;
                 }
                 let r = &list[pos];
+                // A machine's file names tags only: it is built (once) and found by its slots.
+                if stage >= MACHINE_STAGES {
+                    self.build_raw(&mut clk, reg, stage, &list, pos);
+                    pos += 1;
+                    continue;
+                }
                 let names = match &r.rule {
                     None => r.results.iter().any(|s| s.item() == key) || r.ingredients.iter().any(|i| i.items.contains(id)),
                     Some(_) => {
@@ -900,6 +926,7 @@ fn raw_recs(b: &mut Builder<'_>, stage: usize, cat: usize, r: &Recipe, src: &sub
                 recs.push(Rec { server_recipe: true, tags, cat, id: r.id.clone(), inputs: vec![b.ingredient(input)], outputs: vec![vec![b.stack(result)]], shape: Shape { inputs: 1, outputs: 1, ..Default::default() }, transfer: true });
             }
         }
+        s if s >= MACHINE_STAGES => recs.extend(machine(b, RECIPE_STAGES[s], cat, r)),
         _ => {
             let parts = match &r.rule {
                 Some(RecipeRule::SmithingTransform { template, base, addition, result }) => {
@@ -921,6 +948,101 @@ fn raw_recs(b: &mut Builder<'_>, stage: usize, cat: usize, r: &Recipe, src: &sub
     recs
 }
 
+
+/// Hub: a recipe of one of Create's machines. Fluids show as their bucket (so U and R find
+/// them) with the amount in a line below; a fluid with no bucket is only named.
+fn machine(b: &mut Builder<'_>, kind: &str, cat: usize, r: &Recipe) -> Option<Rec> {
+    let p = machines::parse(kind, &r.json)?;
+    let host = b.host;
+    let mut lines: Vec<(&'static str, Vec<String>)> = Vec::new();
+    match kind {
+        "create:splashing" => lines.push(("jei_horizon.create.by_water", vec![])),
+        "create:haunting" => lines.push(("jei_horizon.create.by_soul_fire", vec![])),
+        "create:item_application" => lines.push(("jei_horizon.create.by_hand", vec![])),
+        _ => {}
+    }
+    let mut tags = Vec::new();
+    let mut tag_lines: Vec<(&'static str, Vec<String>)> = Vec::new();
+    let mut inputs: Vec<Vec<Disp>> = Vec::new();
+    for v in &p.inputs {
+        let disps = match v {
+            Some(v) => {
+                let read = host.recipe_ingredient(&v.to_string()).ok().flatten().map(|i| b.ingredient(&i)).unwrap_or_default();
+                match machines::block_tag(v) {
+                    // A client may not resolve block tags as ingredients: ask per block.
+                    Some(tag) if read.is_empty() => {
+                        let asked: Vec<Disp> = host
+                            .item_keys()
+                            .into_iter()
+                            .filter(|k| host.block_key(&k.id(host)).is_some_and(|block| host.block_in_tag(block, tag) == Some(true)))
+                            .take(MAX_ALTS)
+                            .map(|k| Disp::plain(k, 1))
+                            .collect();
+                        if asked.is_empty() {
+                            // 0.5.5: no block tags on this client. No built-in copy of the game's
+                            // tags (the registry takes no vanilla data tables): the tag is named.
+                            tag_lines.push(("jei_horizon.create.block_tag", vec![format!("#{tag}")]));
+                        }
+                        asked
+                    }
+                    _ => read,
+                }
+            }
+            None => Vec::new(),
+        };
+        tags.push(v.as_ref().and_then(tag_of_json));
+        inputs.push(disps);
+    }
+    let mut outputs: Vec<Vec<Disp>> = Vec::new();
+    let mut chances = Vec::new();
+    for o in &p.outputs {
+        if let Some(key) = b.key(&o.id) {
+            outputs.push(vec![Disp::plain(key, o.count)]);
+            chances.push(o.chance);
+        }
+    }
+    for (list, slots, line) in [(&p.fluids_in, &mut inputs, "jei_horizon.create.fluid_in"), (&p.fluids_out, &mut outputs, "jei_horizon.create.fluid_out")] {
+        for f in list {
+            // A potion shows as its bottle, with the potion's own name.
+            let bottle = f.potion.as_ref().and_then(|p| b.sub_disp("minecraft:potion", &subtypes::potion(p), 1));
+            let mut name = None;
+            if let Some(d) = bottle {
+                name = d.stack.as_ref().map(|s| host.hover_name(s));
+                slots.push(vec![d]);
+            } else if let Some(key) = machines::buckets(&f.id).iter().find_map(|id| b.key(id)) {
+                slots.push(vec![Disp::plain(key, 1)]);
+            }
+            let name = name.or_else(|| machines::fluid_keys(&f.id).iter().find_map(|k| host.translate(k))).unwrap_or_else(|| machines::plain_name(&f.id));
+            lines.push((line, vec![name, f.amount.to_string()]));
+        }
+    }
+    lines.extend(tag_lines);
+    match p.heat {
+        machines::Heat::None => {}
+        machines::Heat::Heated => lines.push(("jei_horizon.create.heated", vec![])),
+        machines::Heat::Superheated => lines.push(("jei_horizon.create.superheated", vec![])),
+    }
+    if p.keeps_tool {
+        lines.push(("jei_horizon.create.keeps_tool", vec![]));
+    }
+    if !p.steps.is_empty() {
+        let steps: Vec<String> = p
+            .steps
+            .iter()
+            .map(|(t, n)| {
+                let name = machines::title_of(t).map(|k| crate::tr(host, k, &[])).unwrap_or_else(|| machines::plain_name(t));
+                if *n > 1 { format!("{name} x{n}") } else { name }
+            })
+            .collect();
+        lines.insert(0, ("jei_horizon.create.steps", vec![steps.join(" > ")]));
+        lines.insert(1, ("jei_horizon.create.loops", vec![p.loops.to_string()]));
+    }
+    if inputs.iter().all(Vec::is_empty) || outputs.is_empty() && p.fluids_out.is_empty() {
+        return None;
+    }
+    let shape = Shape { inputs: inputs.len(), outputs: outputs.len(), chances, lines, ..Default::default() };
+    Some(Rec { server_recipe: true, tags, cat, id: r.id.clone(), inputs, outputs, shape, transfer: false })
+}
 
 /// The ingredient list, in registry order (vanilla first, then mods as they registered); an
 /// item with subtypes is replaced by them, in its place. Read a unit at a time: with many mods
@@ -1268,5 +1390,13 @@ fn collect_tags(v: &serde_json::Value, out: &mut HashSet<String>) {
         serde_json::Value::Array(a) => a.iter().for_each(|x| collect_tags(x, out)),
         serde_json::Value::Object(o) => o.values().for_each(|x| collect_tags(x, out)),
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn machine_stages_are_the_machine_types() {
+        assert_eq!(&super::RECIPE_STAGES[super::MACHINE_STAGES..], crate::machines::TYPES);
     }
 }

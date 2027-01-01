@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.5.4-3b82f6?style=for-the-badge" alt="0.5.4">
-  <img src="https://img.shields.io/badge/Horizon-Nightly%202026--12--31-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2026-12-31">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.5.5-3b82f6?style=for-the-badge" alt="0.5.5">
+  <img src="https://img.shields.io/badge/Horizon-Nightly%202027--01--01-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2027-01-01">
   <img src="https://img.shields.io/badge/Minecraft-26.4.1-22c55e?style=for-the-badge" alt="Minecraft 26.4.1">
   <img src="https://img.shields.io/badge/licencia-MIT-f59e0b?style=for-the-badge" alt="MIT">
 </p>
@@ -34,8 +34,20 @@ Port de **Just Enough Items** (JEI) a Horizon: la lista de todos los ítems junt
 | ➡️ Transferir | Pasa los ingredientes de una receta a la mesa |
 | ✋ Arrastrar | Arrastra ingredientes a los huecos |
 | 🧪 Modo trampa | Clic izquierdo = stack, derecho = uno, central = stack |
+| 👁️ Ocultar | El botón del ojo junto al buscador (o **Ctrl+O**) oculta y muestra JEI |
 
-Páginas de crafteo, hornos, cortapiedras, herrería, combustible, compostaje, yunque, información e **Item Tags**. 40+ idiomas.
+Páginas de crafteo, hornos, cortapiedras, herrería, combustible, compostaje, yunque, información e **Item Tags**. Con [Create](https://playhorizon.dev/mods/create_rs) instalado, también las recetas de sus 15 máquinas (prensa, mezcladora, trituradora, lavado, ensamblaje secuencial…), leídas del mod en tiempo de ejecución, con probabilidades, fluidos y calor. 40+ idiomas.
+
+### 🌐 Multijugador
+
+Desde la 0.5.5 el mod es `side = "both_optional"`:
+
+- **Solo en el cliente** entra a cualquier servidor (con o sin JEI, incluso vanilla): lista, buscador, recetas, usos, marcadores y transferencia funcionan igual. El modo trampa usa `/give`, así que solo funciona si eres operador.
+- **Si el servidor también tiene JEI para Horizon 0.5.5+**, el cliente lo detecta al conectar y usa su mitad de servidor: el modo trampa lo comprueba el servidor (operador nivel 2 o creativo), soltar ítems en huecos y los comandos `/jei recipe|uses|bookmark`.
+- El tooltip del botón de configuración dice en qué modo estás.
+- Un servidor con JEI 0.5.4 o anterior (que era `side = "both"`) exige esa misma versión y no deja entrar a clientes 0.5.5 (cambió el protocolo): actualiza el servidor a la 0.5.5.
+
+Algunos servidores no permiten visores de ítems: revisa sus reglas antes. El mod no envía nada a otras direcciones.
 
 ### Transferencia a menús de otros mods
 
@@ -47,8 +59,8 @@ authors](#recipe-transfer-targets-for-mod-authors).
 
 ### 📥 Instalar
 
-1. Usa **Horizon Nightly 2026-12-31** (build `b7fad5b`).
-2. Descarga `jei_horizon-0.5.4.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
+1. Usa **Horizon Nightly 2027-01-01** (build `0632bb9`).
+2. Descarga `jei_horizon-0.5.5.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Ponlo en tu carpeta de mods y abre el juego.
 
 ### 🛠️ Compilar
@@ -58,6 +70,14 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Cambios
+
+**0.5.5**
+- Híbrido: `side = "both_optional"`. Funciona solo en el cliente en cualquier servidor, y con el mod también en el servidor usa su mitad de servidor. La detección usa los canales que Horizon negocia al conectar (`has_channel`); si el servidor no responde a la consulta del modo trampa en 5 s, pasa a `/give`.
+- **Servidores: actualicen a la 0.5.5.** Cambió el protocolo: un cliente 0.5.5 no puede entrar a un servidor con JEI 0.5.4 o anterior, ni un cliente 0.5.4 o anterior a un servidor 0.5.5. Un servidor sin JEI acepta clientes 0.5.5.
+- Recetas de las 15 máquinas de Create, botón del ojo para ocultar/mostrar JEI (también Ctrl+O), y llama del horno y tirador de la barra dibujados por el propio mod: traído de [hub_jei](https://github.com/roman25565/hub-jei-horizon) de **roman25565** (MIT). Sin tabla de etiquetas de vanilla: si el cliente no puede leer una etiqueta de bloques, la receta la nombra.
+- El servidor ignora códigos de acción desconocidos del modo trampa en vez de tratarlos como «borrar».
+- Textos nuevos en inglés, español y ucraniano.
+- Para Horizon Nightly 2027-01-01 (`0632bb9`).
 
 **0.5.4**
 - La llama del horno y el tirador de la barra de desplazamiento se dibujan con los sprites del propio juego (`minecraft:container/smoker/lit_progress` y `minecraft:container/stonecutter/scroller`), de la copia del jugador, en vez de con copias incluidas en el mod: se quitaron `flame.png`, `flame_empty.png` y `scrollbar_marker.png`, como pidió el revisor del registro. La llama apagada es la misma llama del juego, tenue.
@@ -105,7 +125,7 @@ Historial anterior en los archivos `README_0.4.x.md`.
 
 ### 🙌 Créditos
 
-JEI original de [mezz](https://github.com/mezz/JustEnoughItems) (MIT). Port a Horizon por **Dinorap4009** / Hark.
+JEI original de [mezz](https://github.com/mezz/JustEnoughItems) (MIT). Port a Horizon por **Dinorap4009** / Hark. Recetas de Create, botón para ocultar, llama y barra propias por **[roman25565](https://github.com/roman25565)** ([hub_jei](https://github.com/roman25565/hub-jei-horizon), MIT).
 
 > Dinorap4009 (antes acreditado como «ckris Gamer») es la misma persona que la cuenta de GitHub [redere1234](https://github.com/redere1234), que mantiene este port.
 
@@ -126,13 +146,25 @@ A port of **Just Enough Items** (JEI) to Horizon: every item listed next to your
 | ➡️ Transfer | Moves a recipe's ingredients into the grid |
 | ✋ Drag | Drag ingredients into slots |
 | 🧪 Cheat mode | Left click = stack, right = one, middle = stack |
+| 👁️ Hide | The eye button beside the search box (or **Ctrl+O**) hides and shows JEI |
 
-Crafting, furnaces, stonecutter, smithing, fuel, composting, anvil, information and **Item Tags** pages. 40+ languages.
+Crafting, furnaces, stonecutter, smithing, fuel, composting, anvil, information and **Item Tags** pages. With [Create](https://playhorizon.dev/mods/create_rs) installed, also its 15 machines' recipes (press, mixer, crushing wheels, washing, sequenced assembly…), read from the mod at run time, with chances, fluids and heat. 40+ languages.
+
+### 🌐 Multiplayer
+
+Since 0.5.5 the mod is `side = "both_optional"`:
+
+- **Client only**, it joins any server (with or without JEI, even vanilla): the list, search, recipes, uses, bookmarks and transfer work the same. Cheat mode uses `/give`, so it only works for operators.
+- **When the server also runs JEI for Horizon 0.5.5+**, the client detects it on joining and uses its server half: the server checks cheat mode (operator level 2 or creative), dropping items into slots, and the `/jei recipe|uses|bookmark` commands.
+- The config button's tooltip says which mode you are in.
+- A server on JEI 0.5.4 or older (which was `side = "both"`) requires that same version and won't let 0.5.5 clients in (the protocol changed): update the server to 0.5.5.
+
+Some servers don't allow item viewers: check a server's rules first. The mod sends nothing to other addresses.
 
 ### 📥 Install
 
-1. Run **Horizon Nightly 2026-12-31** (build `b7fad5b`).
-2. Download `jei_horizon-0.5.4.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
+1. Run **Horizon Nightly 2027-01-01** (build `0632bb9`).
+2. Download `jei_horizon-0.5.5.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Drop it in your mods folder and launch.
 
 ### 🛠️ Build
@@ -142,6 +174,14 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Changelog
+
+**0.5.5**
+- Hybrid: `side = "both_optional"`. Works client-only on any server, and uses the server half when the server has the mod too. Detection reads the channels Horizon negotiates on joining (`has_channel`); if the server does not answer the cheat-mode query within 5 s, it falls back to `/give`.
+- **Servers must update to 0.5.5.** The protocol changed: a 0.5.5 client can't join a server running JEI 0.5.4 or older, and a 0.5.4-or-older client can't join a 0.5.5 server. A server without JEI accepts 0.5.5 clients.
+- The 15 Create machines' recipes, the eye button to hide/show JEI (also Ctrl+O), and the furnace flame and scrollbar handle drawn by the mod itself: ported from [hub_jei](https://github.com/roman25565/hub-jei-horizon) by **roman25565** (MIT). No vanilla tag table: when the client can't read a block tag, the recipe names it.
+- The server half ignores unknown cheat action codes instead of treating them as "delete".
+- New strings in English, Spanish and Ukrainian.
+- Built for Horizon Nightly 2027-01-01 (`0632bb9`).
 
 **0.5.4**
 - The furnace flame and the scrollbar marker are drawn from the game's own sprites (`minecraft:container/smoker/lit_progress` and `minecraft:container/stonecutter/scroller`), from the player's copy, instead of copies bundled in the mod: `flame.png`, `flame_empty.png` and `scrollbar_marker.png` are gone, as the registry reviewer asked. The unlit flame is the same game flame, faint.
@@ -189,14 +229,14 @@ Earlier history in the `README_0.4.x.md` files.
 
 ### 🙌 Credits
 
-Original JEI by [mezz](https://github.com/mezz/JustEnoughItems) (MIT). Horizon port by **Dinorap4009** / Hark.
+Original JEI by [mezz](https://github.com/mezz/JustEnoughItems) (MIT). Horizon port by **Dinorap4009** / Hark. Create recipes, the hide button and the drawn flame and scrollbar by **[roman25565](https://github.com/roman25565)** ([hub_jei](https://github.com/roman25565/hub-jei-horizon), MIT).
 
 > Dinorap4009 (formerly credited as "ckris Gamer") is the same person as the GitHub account [redere1234](https://github.com/redere1234), which maintains this port.
 
 ---
 
 <p align="center">
-  Original JEI by <a href="https://github.com/mezz/JustEnoughItems">mezz</a> (MIT) · Horizon port by <b>Dinorap4009 / Hark</b><br>
+  Original JEI by <a href="https://github.com/mezz/JustEnoughItems">mezz</a> (MIT) · Horizon port by <b>Dinorap4009 / Hark</b> · Create recipes &amp; hide button by <b>roman25565</b><br>
   <sub>Not affiliated with mezz or the JEI team.</sub>
 </p>
 

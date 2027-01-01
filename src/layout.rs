@@ -63,8 +63,8 @@ pub struct OverlayLayout {
     pub search: Rect,
     /// The cheat-mode button right of the search box (JEI's config button).
     pub cheat_button: Rect,
-    /// The hide-items (edit mode) button, left of the cheat-mode button.
-    pub edit_button: Rect,
+    /// Hub: the button that hides or shows JEI, left of the cheat-mode button.
+    pub toggle_button: Rect,
     /// The top-left corner of every visible cell, in reading order.
     pub cells: Vec<[f32; 2]>,
 }
@@ -87,7 +87,7 @@ impl OverlayLayout {
             next_button: self.prev_button.mirrored(width),
             search: self.search.mirrored(width),
             cheat_button: self.cheat_button.mirrored(width),
-            edit_button: self.edit_button.mirrored(width),
+            toggle_button: self.toggle_button.mirrored(width),
             cells: mirror_cells(&self.cells, width),
         }
     }
@@ -119,14 +119,14 @@ pub fn overlay_with(gui: [f32; 2], panel: Rect, exclusions: &[Rect], max_columns
     let nav = Rect::new(left, BORDER, width, NAV_H);
     let prev_button = Rect::new(left, BORDER, NAV_H, NAV_H);
     let next_button = Rect::new(right - NAV_H, BORDER, NAV_H, NAV_H);
-    // 0.4.0: as JEI, the search bar takes the row but for the config button.
-    let search = Rect::new(left, gui[1] - BORDER - SEARCH_H, width - (SEARCH_H + 2.0), SEARCH_H);
+    // As JEI, the search bar takes the row but for the config button; Hub: and the toggle.
+    let search = Rect::new(left, gui[1] - BORDER - SEARCH_H, width - 2.0 * (SEARCH_H + 2.0), SEARCH_H);
     let cheat_button = Rect::new(right - SEARCH_H, search.y, SEARCH_H, SEARCH_H);
-    let edit_button = Rect::new(right - 2.0 * SEARCH_H - 2.0, search.y, SEARCH_H, SEARCH_H);
+    let toggle_button = Rect::new(right - 2.0 * SEARCH_H - 2.0, search.y, SEARCH_H, SEARCH_H);
     let list_top = nav.bottom() + 2.0;
     let list_bottom = (search.y - 2.0).min(list_top + max_rows.min(1000) as f32 * CELL);
     let cells = grid(left, width, columns, list_top, list_bottom, exclusions);
-    Some(OverlayLayout { area, nav, prev_button, next_button, search, cheat_button, edit_button, cells })
+    Some(OverlayLayout { area, nav, prev_button, next_button, search, cheat_button, toggle_button, cells })
 }
 
 /// The cells of a grid of `columns` centred in a column at `left`, `width` wide, from `top`
@@ -385,9 +385,9 @@ mod tests {
         // Rows between the page bar (ends 24, +2) and the search box (starts 218, -2): 190/18 = 10.
         assert_eq!(l.cells.len(), 60);
         // The search box leaves room for the cheat-mode button at its right.
-        assert_eq!(l.search, Rect::new(315.0, 218.0, 88.0, 18.0));
+        assert_eq!(l.search, Rect::new(315.0, 218.0, 68.0, 18.0));
         assert_eq!(l.cheat_button, Rect::new(405.0, 218.0, 18.0, 18.0));
-        assert_eq!(l.edit_button, Rect::new(385.0, 218.0, 18.0, 18.0));
+        assert_eq!(l.toggle_button, Rect::new(385.0, 218.0, 18.0, 18.0));
         // Mirrored for the list-on-the-left setting: the same parts, on the left, page buttons in order.
         let m = l.mirrored(427.0);
         assert_eq!(m.area.x, 427.0 - l.area.right());

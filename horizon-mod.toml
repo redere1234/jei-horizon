@@ -1,11 +1,11 @@
 id = "jei_horizon"
 name = "JEI para Horizon (Just Enough Items)"
-version = "0.5.4"
-description = "Port de Just Enough Items (JEI) a Horizon: lista de ítems junto al inventario con buscador, recetas (R) y usos (U), marcadores (A), transferencia de recetas, arrastrar ingredientes y modo trampa. Original JEI by mezz (MIT); Horizon port by Dinorap4009 / Hark."
-authors = ["mezz", "Dinorap4009", "Hark"]
+version = "0.5.5"
+description = "Port de Just Enough Items (JEI) a Horizon: lista de ítems junto al inventario con buscador, recetas (R) y usos (U), marcadores (A), transferencia de recetas, arrastrar ingredientes, modo trampa y recetas de las máquinas de Create. Funciona solo en el cliente en cualquier servidor; con el mod también en el servidor, el modo trampa usa su mitad de servidor. Original JEI by mezz (MIT); Horizon port by Dinorap4009 / Hark; Create recipes and hide button by roman25565."
+authors = ["mezz", "Dinorap4009", "Hark", "roman25565"]
 license = "MIT"
 homepage = "https://github.com/redere1234/jei-horizon"
 issues = "https://github.com/redere1234/jei-horizon/issues"
 api = "0.2"
-side = "both"
+side = "both_optional"
 capabilities = ["registries"]

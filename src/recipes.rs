@@ -49,6 +49,10 @@ pub struct Shape {
     pub value: Option<f32>,
     /// A translation key a category shows (information pages).
     pub text: Option<String>,
+    /// Hub, machines: per output, its chance in percent when it is not certain.
+    pub chances: Vec<Option<f32>>,
+    /// Hub, machines: lines of text (a translation key and its arguments).
+    pub lines: Vec<(&'static str, Vec<String>)>,
 }
 
 /// A laid-out recipe: positions for `inputs[i]` and `outputs[i]`, plus decorations.
@@ -98,6 +102,15 @@ impl Registry {
         r.register(Box::new(Anvil));
         r.register(Box::new(Information));
         r.register(Box::new(ItemTags));
+        r
+    }
+    /// Hub: the vanilla categories and Create's machines (a category with no recipes never
+    /// shows, so nothing changes without Create).
+    pub fn with_machines() -> Self {
+        let mut r = Self::vanilla();
+        for m in crate::machines::MACHINES {
+            r.register(Box::new(m));
+        }
         r
     }
     /// Adds a category (a later plugin API's entry point). A uid already present is replaced.
@@ -619,11 +632,13 @@ mod tests {
         assert_eq!(furnace, vec!["minecraft:smelting", "jei_horizon:fuel"]);
         assert!(r.catalyst_of("minecraft:dirt").is_empty());
         // Every layout fits inside its category's size and the recipe view's body.
+        let r = Registry::with_machines();
+        assert_eq!(r.len(), 27);
         for i in 0..r.len() {
             let c = r.get(i);
             let (w, h) = c.size();
             assert!(w <= layout::FRAME_W - 12.0, "{} too wide", c.uid());
-            let l = c.layout(&Shape { inputs: 9, outputs: 1, shapeless: true, cooking_ticks: Some(200), experience: Some(0.1), value: Some(1600.0), text: Some("k".into()) });
+            let l = c.layout(&Shape { inputs: 9, outputs: 1, shapeless: true, cooking_ticks: Some(200), experience: Some(0.1), value: Some(1600.0), text: Some("k".into()), chances: vec![Some(12.5)], lines: vec![("k", vec![]); 9] });
             for s in l.inputs.iter().chain(&l.outputs) {
                 let side = if s.big { 26.0 } else { 18.0 };
                 assert!(s.x + side <= w + 0.01 && s.y + side <= h + 0.01, "{} slot outside", c.uid());
