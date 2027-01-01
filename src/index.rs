@@ -137,15 +137,6 @@ pub fn subtype_stack(host: &dyn ClientHost, item: &str, v: &subtypes::Variant) -
     host.item_from_snbt(&subtypes::stack_snbt(item, f, 1)).map(|s| (s, v.components.clone()))
 }
 
-/// The ingredient list, in registry order (vanilla first, then mods as they registered); an
-/// item with subtypes is replaced by them, in its place. In one go, as 0.4.0 (it fits Horizon's
-/// per-call budget: 0.4.0 did exactly this on the first frame).
-pub fn build_items(host: &dyn ClientHost, mod_names: &HashMap<String, String>) -> Vec<Entry> {
-    let mut b = ItemBuild::new();
-    while !b.step(host, mod_names, u64::MAX) {}
-    b.finish()
-}
-
 /// The tooltip of `stack` as plain text, one line per row (for `#` searches).
 pub fn tooltip_text(host: &dyn ClientHost, stack: &ItemStack) -> String {
     let mut s = String::new();
@@ -898,7 +889,9 @@ fn raw_recs(b: &mut Builder<'_>, stage: usize, cat: usize, r: &Recipe, src: &sub
 }
 
 
-/// 0.4.2: the item list read a unit at a time (0.4.3 runs it in one go again, as 0.4.0).
+/// The ingredient list, in registry order (vanilla first, then mods as they registered); an
+/// item with subtypes is replaced by them, in its place. Read a unit at a time: with many mods
+/// installed the whole of it takes longer than Horizon gives one call.
 pub struct ItemBuild {
     keys: Option<Vec<ItemKey>>,
     src: Option<subtypes::Sources>,
