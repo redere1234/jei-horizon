@@ -325,6 +325,9 @@ impl Clock<'_> {
 /// The lazy parts of [`RecipeIndex`]: what has been read and built so far.
 #[derive(Default)]
 pub struct Lazy {
+    /// 0.5.3: the crafting list being decoded a slice per call (see `pages`).
+    #[cfg(target_arch = "wasm32")]
+    pending: Option<crate::pages::Pending>,
     /// Per recipe type, the game's list (one host call each, kept).
     raw: Vec<Option<std::sync::Arc<[Recipe]>>>,
     /// Per recipe type, the text of each special rule (its ingredients and template), to tell
@@ -377,7 +380,8 @@ impl RecipeIndex {
     pub fn prefetch(&mut self, host: &dyn ClientHost) -> bool {
         match (0..RECIPE_STAGES.len()).find(|&s| self.lazy.raw[s].is_none()) {
             Some(s) => {
-                self.lazy.raw[s] = Some(host.recipes_of_type(RECIPE_STAGES[s]));
+                // 0.5.3: through `raw`, so the crafting list is read in slices across ticks.
+                let _ = self.raw(&mut Clock { host, deadline: u64::MAX, worked: false }, s);
                 false
             }
             None => true,
@@ -390,6 +394,36 @@ impl RecipeIndex {
         }
         if !clk.more() {
             return None;
+        }
+        // 0.5.3 (#2): the crafting list, the largest, is read once and decoded a slice per call
+        // (so across ticks); an answer it cannot decode falls back to the whole read below.
+        #[cfg(target_arch = "wasm32")]
+        if stage == 0 {
+            clk.did();
+            if self.lazy.pending.is_none() {
+                match crate::pages::Pending::start(clk.host, RECIPE_STAGES[stage]) {
+                    Ok(p) => {
+                        self.lazy.pending = Some(p);
+                        return None;
+                    }
+                    Err(e) => log::warn!("JEI crafting read failed ({e}), reading it whole"),
+                }
+                let l = clk.host.recipes_of_type(RECIPE_STAGES[stage]);
+                self.lazy.raw[stage] = Some(l.clone());
+                return Some(l);
+            }
+            let advanced = self.lazy.pending.as_mut().map(|p| p.advance(clk.host));
+            let l = match advanced {
+                None | Some(Ok(None)) => return None,
+                Some(Ok(Some(l))) => l,
+                Some(Err(e)) => {
+                    log::warn!("JEI crafting decode failed ({e}), reading it whole");
+                    clk.host.recipes_of_type(RECIPE_STAGES[stage])
+                }
+            };
+            self.lazy.pending = None;
+            self.lazy.raw[stage] = Some(l.clone());
+            return Some(l);
         }
         let l = clk.host.recipes_of_type(RECIPE_STAGES[stage]);
         clk.did();

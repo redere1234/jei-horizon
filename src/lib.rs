@@ -28,6 +28,8 @@ mod config;
 mod keys;
 mod drag;
 mod index;
+#[cfg(target_arch = "wasm32")]
+mod pages;
 mod layout;
 mod recipe_gui;
 mod recipes;
@@ -892,8 +894,11 @@ impl State {
         if !self.read_items(host, TICK_BUDGET_MS) {
             return;
         }
+        // 0.5.3 (#2): a tick that had recipe work spends its budget on it alone, so a slice of
+        // the crafting list and a prefetch never share one tick.
+        let busy = !self.recipe_work.is_empty();
         self.pump(host, TICK_BUDGET_MS);
-        if !self.recipe_work.is_empty() {
+        if busy || !self.recipe_work.is_empty() {
             return;
         }
         if self.recipes.is_none() {
@@ -1473,7 +1478,14 @@ fn item_tooltip_lines(host: &dyn ClientHost, d: &Disp, extra: &[Text]) -> Vec<Te
         lines.push(Text::literal(name));
     }
     lines.extend_from_slice(extra);
-    lines.push(styled(mod_name_of(host, d.key), "blue", true));
+    // 0.5.3: the game's tooltip already carries JEI's own `item_tooltip` line (the mod name),
+    // so it is taken out and put back once, last, and only while the "mod name" option is on.
+    let name = mod_name_of(host, d.key);
+    let mut first = true;
+    lines.retain(|l| std::mem::replace(&mut first, false) || l.plain().trim() != name.trim());
+    if host.setting_bool("nombre_mod").unwrap_or(true) {
+        lines.push(styled(name, "blue", true));
+    }
     lines
 }
 

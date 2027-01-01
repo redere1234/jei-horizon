@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.5.2-3b82f6?style=for-the-badge" alt="0.5.2">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.5.3-3b82f6?style=for-the-badge" alt="0.5.3">
   <img src="https://img.shields.io/badge/Horizon-Nightly%202026--12--31-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2026-12-31">
   <img src="https://img.shields.io/badge/Minecraft-26.4.1-22c55e?style=for-the-badge" alt="Minecraft 26.4.1">
   <img src="https://img.shields.io/badge/licencia-MIT-f59e0b?style=for-the-badge" alt="MIT">
@@ -48,7 +48,7 @@ authors](#recipe-transfer-targets-for-mod-authors).
 ### 📥 Instalar
 
 1. Usa **Horizon Nightly 2026-12-31** (build `b7fad5b`).
-2. Descarga `jei_horizon-0.5.2.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
+2. Descarga `jei_horizon-0.5.3.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Ponlo en tu carpeta de mods y abre el juego.
 
 ### 🛠️ Compilar
@@ -58,6 +58,10 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Cambios
+
+**0.5.3**
+- Las recetas de mesa de crafteo se leen por partes en varios ticks (una lectura y luego unas 256 recetas o 4 ms por tick), en vez de decodificarlas todas en un solo tick: con muchos mods eso congelaba el juego al entrar al mundo. Gracias a **@allenplay7** (PR #2).
+- El nombre del mod ya no sale dos veces en los tooltips de JEI, y respeta la opción «Nombre del mod en los tooltips»: si la apagas, no aparece.
 
 **0.5.2**
 - Para Horizon Nightly 2026-12-31 (`b7fad5b`, Minecraft 26.4.1); antes era para `ee172b7`. Empaquetado con el `cargo-horizon-mod` actual: el `.hmod` lleva su tabla de usos de la API, así `cargo horizon-mod fits` puede decir en qué otras builds funciona. Nuevo:
@@ -124,7 +128,7 @@ Crafting, furnaces, stonecutter, smithing, fuel, composting, anvil, information 
 ### 📥 Install
 
 1. Run **Horizon Nightly 2026-12-31** (build `b7fad5b`).
-2. Download `jei_horizon-0.5.2.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
+2. Download `jei_horizon-0.5.3.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Drop it in your mods folder and launch.
 
 ### 🛠️ Build
@@ -134,6 +138,10 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Changelog
+
+**0.5.3**
+- Crafting recipes are read in slices across ticks (one read, then about 256 recipes or 4 ms per tick) instead of decoding them all in a single tick: with many mods that froze the game on entering a world. Thanks to **@allenplay7** (PR #2).
+- The mod name no longer shows twice in JEI tooltips, and it respects the "Mod name in tooltips" option: turn it off and it's gone.
 
 **0.5.2**
 - Built for Horizon Nightly 2026-12-31 (`b7fad5b`, Minecraft 26.4.1); previously for `ee172b7`. Packaged with the current `cargo-horizon-mod`, so the `.hmod` carries its API-uses table and `cargo horizon-mod fits` can tell which other builds it works on. New:
