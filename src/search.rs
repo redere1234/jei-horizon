@@ -154,7 +154,8 @@ pub trait Searchable {
 }
 
 /// Parses `input` into a query. Never fails: a stray quote runs to the end, a bare prefix
-/// (`@`) is dropped.
+/// (`@`) is dropped. Only the tests use it; the game passes JEI's modes to `parse_with`.
+#[cfg(test)]
 pub fn parse(input: &str) -> Query {
     parse_with(input, Modes::all_prefix())
 }

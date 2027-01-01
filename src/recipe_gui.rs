@@ -13,11 +13,9 @@ pub const TAB: f32 = 24.0;
 pub const BTN: f32 = 13.0;
 /// The padding of a recipe's own background (`single_recipe_background`) round the category.
 pub const BORDER: f32 = 4.0;
-/// `recipeGuiWidth` / `recipeGuiHeight` / `maxRecipeGuiColumns` defaults and minimums.
+/// `recipeGuiWidth` / `recipeGuiHeight` minimums.
 pub const MIN_WIDTH: f32 = 198.0;
 pub const MIN_HEIGHT: f32 = 175.0;
-pub const DEFAULT_HEIGHT: f32 = 350.0;
-pub const DEFAULT_COLUMNS: usize = 2;
 /// The two recipe sorting buttons (bookmarked first, craftable first) of `RecipeOptionButtons`.
 pub const OPTION_BUTTONS: usize = 2;
 

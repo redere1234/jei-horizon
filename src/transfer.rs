@@ -103,6 +103,8 @@ pub fn recipe_transferable(target: Target, vanilla_transfer: bool, server_recipe
 }
 
 /// Whether recipes of category `uid` can be moved anywhere at all (so the "+" is drawn).
+/// Only the tests use it.
+#[cfg(test)]
 pub fn category_transfers(uid: &str) -> bool {
     matches!(uid, "minecraft:crafting" | "minecraft:smelting" | "minecraft:smoking" | "minecraft:blasting" | "minecraft:stonecutting")
 }

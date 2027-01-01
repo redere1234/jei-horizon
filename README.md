@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/versi%C3%B3n-0.5.3-3b82f6?style=for-the-badge" alt="0.5.3">
+  <img src="https://img.shields.io/badge/versi%C3%B3n-0.5.4-3b82f6?style=for-the-badge" alt="0.5.4">
   <img src="https://img.shields.io/badge/Horizon-Nightly%202026--12--31-8b5cf6?style=for-the-badge" alt="Horizon Nightly 2026-12-31">
   <img src="https://img.shields.io/badge/Minecraft-26.4.1-22c55e?style=for-the-badge" alt="Minecraft 26.4.1">
   <img src="https://img.shields.io/badge/licencia-MIT-f59e0b?style=for-the-badge" alt="MIT">
@@ -48,7 +48,7 @@ authors](#recipe-transfer-targets-for-mod-authors).
 ### 📥 Instalar
 
 1. Usa **Horizon Nightly 2026-12-31** (build `b7fad5b`).
-2. Descarga `jei_horizon-0.5.3.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
+2. Descarga `jei_horizon-0.5.4.hmod` desde [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Ponlo en tu carpeta de mods y abre el juego.
 
 ### 🛠️ Compilar
@@ -58,6 +58,10 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Cambios
+
+**0.5.4**
+- La llama del horno y el tirador de la barra de desplazamiento se dibujan con los sprites del propio juego (`minecraft:container/smoker/lit_progress` y `minecraft:container/stonecutter/scroller`), de la copia del jugador, en vez de con copias incluidas en el mod: se quitaron `flame.png`, `flame_empty.png` y `scrollbar_marker.png`, como pidió el revisor del registro. La llama apagada es la misma llama del juego, tenue.
+- Código muerto quitado o dejado solo para los tests: la compilación ya no da avisos. Sin cambios de funciones.
 
 **0.5.3**
 - Las recetas de mesa de crafteo se leen por partes en varios ticks (una lectura y luego unas 256 recetas o 4 ms por tick), en vez de decodificarlas todas en un solo tick: con muchos mods eso congelaba el juego al entrar al mundo. Gracias a **@allenplay7** (PR #2).
@@ -128,7 +132,7 @@ Crafting, furnaces, stonecutter, smithing, fuel, composting, anvil, information 
 ### 📥 Install
 
 1. Run **Horizon Nightly 2026-12-31** (build `b7fad5b`).
-2. Download `jei_horizon-0.5.3.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
+2. Download `jei_horizon-0.5.4.hmod` from [Releases](https://github.com/redere1234/jei-horizon/releases).
 3. Drop it in your mods folder and launch.
 
 ### 🛠️ Build
@@ -138,6 +142,10 @@ cargo horizon-mod build --wasm
 ```
 
 ### 📜 Changelog
+
+**0.5.4**
+- The furnace flame and the scrollbar marker are drawn from the game's own sprites (`minecraft:container/smoker/lit_progress` and `minecraft:container/stonecutter/scroller`), from the player's copy, instead of copies bundled in the mod: `flame.png`, `flame_empty.png` and `scrollbar_marker.png` are gone, as the registry reviewer asked. The unlit flame is the same game flame, faint.
+- Dead code removed or kept for the tests only: the build has no warnings. No feature changes.
 
 **0.5.3**
 - Crafting recipes are read in slices across ticks (one read, then about 256 recipes or 4 ms per tick) instead of decoding them all in a single tick: with many mods that froze the game on entering a world. Thanks to **@allenplay7** (PR #2).

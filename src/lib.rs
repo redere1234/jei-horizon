@@ -50,10 +50,21 @@ const MOD_ID: &str = "jei_horizon";
 /// The hidden items' file, beside `bookmarks.txt` (same format).
 const HIDDEN_FILE: &str = "hidden.txt";
 
-/// Our textures, copied from JEI's `textures/gui/sprites` (MIT).
+/// Our textures, copied from JEI's `textures/gui/sprites` (MIT). A name that already has a
+/// namespace (`minecraft:container/slot`) is one of the game's own GUI sprites, drawn from
+/// the player's copy of the game: we ship none of its pixels.
 fn sprite_name(name: &str) -> String {
-    format!("{MOD_ID}:gui/sprites/{name}")
+    if name.contains(':') {
+        name.to_string()
+    } else {
+        format!("{MOD_ID}:gui/sprites/{name}")
+    }
 }
+
+/// The game's lit furnace flame (14x14), drawn for JEI's furnace flame.
+const GAME_FLAME: &str = "minecraft:container/smoker/lit_progress";
+/// The unlit flame: the game's flame at this alpha, faint on the grey recipe background.
+const GAME_FLAME_UNLIT_TINT: u32 = 0x50FF_FFFF;
 
 /// Nine-slice textures: `(name, [w, h], [left, right, top, bottom])`, from JEI's `.mcmeta`.
 const GUI_BACKGROUND: (&str, [f32; 2], [f32; 4]) = ("gui_background", [64.0, 64.0], [16.0, 16.0, 16.0, 16.0]);
@@ -73,7 +84,8 @@ const RECIPE_PREVIEW_BACKGROUND: (&str, [f32; 2], [f32; 4]) = ("recipe_preview_b
 const RECIPE_OPTIONS_TAB: (&str, [f32; 2], [f32; 4]) = ("recipe_options_tab", [28.0, 28.0], [8.0, 9.0, 8.0, 8.0]);
 const RECIPE_CATALYST_SLOT: (&str, [f32; 2], [f32; 4]) = ("recipe_catalyst_slot_background", [18.0, 18.0], [4.0, 4.0, 4.0, 4.0]);
 const SCROLLBAR_BACKGROUND: (&str, [f32; 2], [f32; 4]) = ("scrollbar_background", [14.0, 50.0], [6.0, 6.0, 6.0, 6.0]);
-const SCROLLBAR_MARKER: (&str, [f32; 2], [f32; 4]) = ("scrollbar_marker", [12.0, 15.0], [2.0, 2.0, 2.0, 1.0]);
+/// The game's stonecutter scroller (12x15), sliced as JEI slices its marker.
+const SCROLLBAR_MARKER: (&str, [f32; 2], [f32; 4]) = ("minecraft:container/stonecutter/scroller", [12.0, 15.0], [2.0, 2.0, 2.0, 1.0]);
 const COMPLETION_BACKGROUND: (&str, [f32; 2], [f32; 4]) = ("completion_overlay_background", [20.0, 20.0], [1.0, 1.0, 1.0, 1.0]);
 /// JEI's 13-pixel buttons.
 const BTN_H: f32 = recipe_gui::BTN;
@@ -177,17 +189,16 @@ enum Hit {
     BookmarkPrev,
     BookmarkNext,
     CheatButton,
-    EditButton,
     /// 0.4.0: a row of JEI's quick config menu.
     QuickMenu(usize),
     /// 0.4.0: JEI's bookmark button (show or hide the bookmarks).
     BookmarkButton,
     /// A recipe's "+" button: its index in the recipe index.
     Transfer(usize),
-    /// The category title (registry index).
-    Title(usize),
+    /// The category title.
+    Title,
     /// A catalyst of the category showing.
-    Catalyst(Disp, usize),
+    Catalyst(Disp),
     /// An output slot of recipe `.1` in the view: A there bookmarks the whole recipe.
     RecipeOutput(Disp, usize),
     /// A recipe's bookmark button (left of / above its "+").
@@ -1094,7 +1105,7 @@ impl State {
     /// The item under the pointer: ours, else the screen's hovered slot.
     fn hovered_item(&self, host: &dyn ClientHost, mouse: [f32; 2]) -> Option<Subject> {
         match self.hit_at(mouse) {
-            Some(Hit::Stack(d)) | Some(Hit::Catalyst(d, _)) | Some(Hit::RecipeOutput(d, _)) | Some(Hit::Bookmark(d, _, _)) => Some(Subject::of(&d)),
+            Some(Hit::Stack(d)) | Some(Hit::Catalyst(d)) | Some(Hit::RecipeOutput(d, _)) | Some(Hit::Bookmark(d, _, _)) => Some(Subject::of(&d)),
             Some(_) => None,
             None if self.view.is_none() => host.screen_hovered_item().map(Subject::plain),
             None => None,
@@ -1668,7 +1679,7 @@ impl State {
         // target, so the D-pad walks the item list, bookmarks, buttons and recipe slots and A
         // clicks them (a click on an item shows its recipes). The tabs registered themselves.
         for (r, hit) in &self.hits {
-            if !matches!(hit, Hit::Tab(_) | Hit::EditButton) {
+            if !matches!(hit, Hit::Tab(_)) {
                 let _ = draw.focus_target(r.to_array(), FocusKind::Row);
             }
         }
@@ -2438,7 +2449,7 @@ impl State {
         let tw = draw.text_width(&title);
         let title_rect = Rect::new(g.title.x + ((g.title.w - tw) / 2.0).floor(), g.title.y + ((g.title.h - 8.0) / 2.0).floor(), tw, 9.0);
         draw.text(&title, [title_rect.x, title_rect.y], TEXT_WHITE, true);
-        self.hits.push((title_rect, Hit::Title(cat_i)));
+        self.hits.push((title_rect, Hit::Title));
         let all_categories = matches!(look.subject, Focus::All);
         if title_rect.contains(mouse) {
             let mut lines = Vec::new();
@@ -2591,7 +2602,7 @@ impl State {
                     draw.fill([at[0], at[1], 16.0, 16.0], HOVER_FILL);
                     tooltip = Some(item_tooltip_lines(host, &d, &self.stack_hints(host)));
                 }
-                self.hits.push((hr, Hit::Catalyst(d, cat_i)));
+                self.hits.push((hr, Hit::Catalyst(d)));
             }
             self.catalyst_rect = Some(st.rect);
         }
@@ -2721,12 +2732,13 @@ fn draw_deco(host: &dyn ClientHost, draw: &mut dyn DrawContext, deco: &Deco, o: 
         }
         Deco::Flame { x, y, animated } => {
             let at = [o[0] + x, o[1] + y];
-            sprite(draw, "icons/flame_empty", 14.0, 14.0, at);
+            // The game's own flame: faint underneath for the unlit part, then lit.
+            draw.sprite(GAME_FLAME, [0.0, 0.0, 14.0, 14.0], [at[0], at[1], 14.0, 14.0], Some(GAME_FLAME_UNLIT_TINT));
             // Burns down over 300 ticks (15 s), as JEI's furnace flame.
             let left = if *animated { 1.0 - (millis % 15_000) as f32 / 15_000.0 } else { 1.0 };
             let h = (14.0 * left).ceil();
             if h > 0.0 {
-                draw.sprite(&sprite_name("icons/flame"), [0.0, 14.0 - h, 14.0, h], [at[0], at[1] + 14.0 - h, 14.0, h], None);
+                draw.sprite(GAME_FLAME, [0.0, 14.0 - h, 14.0, h], [at[0], at[1] + 14.0 - h, 14.0, h], None);
             }
         }
         Deco::Shapeless { x, y } => {
@@ -3124,13 +3136,6 @@ impl State {
                 self.step_bookmark_page(1);
                 true
             }
-            Some(Hit::EditButton) => {
-                if button == 0 {
-                    self.edit_mode = !self.edit_mode;
-                    self.filter = None;
-                }
-                true
-            }
             Some(Hit::CheatButton) => {
                 if button == 0 && ctrl {
                     // JEI's "Toggle Cheat Mode" on the config button.
@@ -3198,14 +3203,14 @@ impl State {
                 }
                 true
             }
-            Some(Hit::Title(_)) => {
+            Some(Hit::Title) => {
                 // JEI: a click on the title shows every recipe, on the category showing.
                 if button == 0 {
                     self.show_category(host, None);
                 }
                 true
             }
-            Some(Hit::Catalyst(d, _)) => {
+            Some(Hit::Catalyst(d)) => {
                 // A crafting station is an ingredient: click its recipes, right click its uses.
                 if button == 0 {
                     self.lookup(host, Subject::of(&d), Mode::Recipes);

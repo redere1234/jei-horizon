@@ -356,7 +356,6 @@ pub struct Lazy {
     books: Option<Vec<(String, u32)>>,
     books_done: HashSet<usize>,
     item_pages_done: HashSet<usize>,
-    tag_keys: HashMap<String, Option<TagKey>>,
     tag_pages: HashSet<String>,
 }
 

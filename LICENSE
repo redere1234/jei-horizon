@@ -7,6 +7,8 @@ Original JEI (Just Enough Items) by mezz: https://github.com/mezz/JustEnoughItem
 Horizon port by Dinorap4009 / Hark. The mod icon, icon.png, is JEI's logo by mezz. It, the
 textures under assets/jei_horizon/textures/gui/sprites and the translated strings are taken from
 JEI 31.14.0.72 and keep this license.
+The furnace flame and the scrollbar marker are not included: the mod draws them at run time
+from the game's own sprites in the player's copy of Minecraft.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

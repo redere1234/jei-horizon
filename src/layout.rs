@@ -95,7 +95,8 @@ impl OverlayLayout {
 
 /// Lays the item list out to the right of `panel` (the screen's container rect) on a GUI of
 /// `gui` size, skipping cells that touch any of `exclusions` (the recipe book, the active
-/// effects, other mods' panels). None when the space is too narrow.
+/// effects, other mods' panels). None when the space is too narrow. Only the tests use it.
+#[cfg(test)]
 pub fn overlay(gui: [f32; 2], panel: Rect, exclusions: &[Rect]) -> Option<OverlayLayout> {
     overlay_with(gui, panel, exclusions, usize::MAX, usize::MAX)
 }
@@ -268,7 +269,8 @@ pub fn page_range(page: usize, per_page: usize, total: usize) -> std::ops::Range
     start..(start + per_page).min(total)
 }
 
-/// The recipe view's frame, centred on the GUI.
+/// The recipe view's frame, centred on the GUI (0.3 layout; the tests still check it).
+#[cfg(test)]
 #[derive(Clone, Debug, PartialEq)]
 pub struct RecipeFrame {
     /// The background panel.
@@ -287,13 +289,18 @@ pub struct RecipeFrame {
     pub foot: Rect,
 }
 
+#[cfg(test)]
 pub const TAB: f32 = 24.0;
+#[cfg(test)]
 pub const FRAME_W: f32 = 176.0;
+#[cfg(test)]
 const ARROW_BTN: f32 = 13.0;
+#[cfg(test)]
 const FOOT_H: f32 = 10.0;
 
 /// Places the recipe view on a GUI of `gui` size: tabs on top, then the panel down to the
 /// bottom margin, at most `max_h` tall.
+#[cfg(test)]
 pub fn recipe_frame(gui: [f32; 2], max_h: f32) -> RecipeFrame {
     let w = FRAME_W;
     let h = (gui[1] - 2.0 * BORDER - TAB + 2.0).min(max_h).max(80.0);
@@ -317,11 +324,13 @@ pub fn recipe_frame(gui: [f32; 2], max_h: f32) -> RecipeFrame {
 }
 
 /// How many recipes of height `recipe_h` fit in `body_h`, `gap` apart (at least one).
+#[cfg(test)]
 pub fn recipes_per_page(body_h: f32, recipe_h: f32, gap: f32) -> usize {
     (((body_h + gap) / (recipe_h + gap)).floor() as usize).max(1)
 }
 
 /// The first tab shown so that `selected` is visible among `visible` tabs of `count`.
+#[cfg(test)]
 pub fn tab_window(selected: usize, count: usize, visible: usize) -> usize {
     if count <= visible || visible == 0 {
         return 0;
