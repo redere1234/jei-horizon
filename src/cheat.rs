@@ -80,6 +80,35 @@ pub struct CheatReply {
     pub uses: bool,
 }
 
+/// Actions a server command (`/jei recipe|uses|bookmark <item>`) asks the client to perform.
+pub const ACT_REMOTE_RECIPE: i32 = 0;
+pub const ACT_REMOTE_USES: i32 = 1;
+pub const ACT_REMOTE_BOOKMARK: i32 = 2;
+
+/// Server → client (`jei_horizon:remote_action`): opens recipes/uses or toggles a bookmark.
+#[derive(Clone, Debug, PartialEq, PayloadCodec)]
+pub struct RemoteAction {
+    pub action: VarInt,
+    /// The item identifier (`namespace:path`).
+    pub item: String,
+}
+
+/// Validates and normalizes an item identifier passed to `/jei recipe|uses|bookmark`.
+pub fn parse_remote_item_id(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 256 {
+        return None;
+    }
+    let (ns, path) = trimmed.split_once(':')?;
+    if ns.is_empty() || path.is_empty() {
+        return None;
+    }
+    if trimmed.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return None;
+    }
+    Some(trimmed.to_owned())
+}
+
 /// Client → server (`jei_horizon:cheat_slot`, 0.3.2): an ingredient dragged onto a slot.
 /// A separate payload so a 0.3.1 server (which lacks it) answers `UnsupportedPeer` and the
 /// client falls back to an ordinary give.
@@ -266,5 +295,23 @@ mod tests {
             block_slot_command(1, [1, -2, 3], 4, "minecraft:dirt", 16),
             "execute as 00000000-0000-0000-0000-000000000001 at @s unless items block 1 -2 3 container.4 * run item replace block 1 -2 3 container.4 with minecraft:dirt 16"
         );
+    }
+
+    #[test]
+    fn remote_action_validation() {
+        assert_eq!(
+            parse_remote_item_id(" minecraft:crafting_table ").as_deref(),
+            Some("minecraft:crafting_table")
+        );
+        assert_eq!(
+            parse_remote_item_id("exdeorum:oak_sieve").as_deref(),
+            Some("exdeorum:oak_sieve")
+        );
+        assert_eq!(parse_remote_item_id(""), None);
+        assert_eq!(parse_remote_item_id("stone"), None);
+        assert_eq!(parse_remote_item_id(":stone"), None);
+        assert_eq!(parse_remote_item_id("minecraft:"), None);
+        assert_eq!(parse_remote_item_id("minecraft:oak log"), None);
+        assert_eq!(parse_remote_item_id("minecraft:oak\nlog"), None);
     }
 }
