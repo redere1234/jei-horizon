@@ -3418,13 +3418,13 @@ fn client_tick(host: &mut dyn ClientHost) {
         match act.action.0 {
             cheat::ACT_REMOTE_RECIPE => {
                 with_state(|s| {
-                    s.ensure_items(&*host);
+                    s.read_items(&*host, LIST_BUDGET_MS);
                     s.lookup(&*host, subject, Mode::Recipes);
                 });
             }
             cheat::ACT_REMOTE_USES => {
                 with_state(|s| {
-                    s.ensure_items(&*host);
+                    s.read_items(&*host, LIST_BUDGET_MS);
                     s.lookup(&*host, subject, Mode::Uses);
                 });
             }

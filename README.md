@@ -60,7 +60,9 @@ cargo horizon-mod build --wasm
 ### 📜 Cambios
 
 **0.5.2**
-- Para Horizon Nightly 2026-12-31 (`b7fad5b`, Minecraft 26.4.1); antes era para `ee172b7`. Empaquetado con el `cargo-horizon-mod` actual: el `.hmod` lleva su tabla de usos de la API, así `cargo horizon-mod fits` puede decir en qué otras builds funciona. Sin cambios de funciones.
+- Para Horizon Nightly 2026-12-31 (`b7fad5b`, Minecraft 26.4.1); antes era para `ee172b7`. Empaquetado con el `cargo-horizon-mod` actual: el `.hmod` lleva su tabla de usos de la API, así `cargo horizon-mod fits` puede decir en qué otras builds funciona. Nuevo:
+- La lista de ítems se lee por partes desde que entras al mundo (8 ms por tick, 20 ms por frame si abres el inventario antes), en vez de todo de golpe en el primer frame: con muchos mods esa llamada pasaba de 80 ms y Horizon para un mod a los 100 ms. Gracias a **@igoriv91** (PR #3).
+- Comandos `/jei recipe <ítem>`, `/jei uses <ítem>` y `/jei bookmark <ítem>` (p. ej. `minecraft:crafting_table`) para que otros mods (libros de misiones, guías, terminales) abran recetas/usos de JEI o fijen marcadores del jugador que los ejecuta; la vista de recetas se abre sobre cualquier pantalla. Gracias a **@Simopich** (PR #4).
 
 **0.5.1**
 - Créditos: el port a Horizon ahora firma como **Dinorap4009** / Hark (autores: mezz, Dinorap4009, Hark). Es la misma persona antes acreditada como «ckris Gamer» (cuenta redere1234).
@@ -134,7 +136,9 @@ cargo horizon-mod build --wasm
 ### 📜 Changelog
 
 **0.5.2**
-- Built for Horizon Nightly 2026-12-31 (`b7fad5b`, Minecraft 26.4.1); previously for `ee172b7`. Packaged with the current `cargo-horizon-mod`, so the `.hmod` carries its API-uses table and `cargo horizon-mod fits` can tell which other builds it works on. No feature changes.
+- Built for Horizon Nightly 2026-12-31 (`b7fad5b`, Minecraft 26.4.1); previously for `ee172b7`. Packaged with the current `cargo-horizon-mod`, so the `.hmod` carries its API-uses table and `cargo horizon-mod fits` can tell which other builds it works on. New:
+- The item list is read in slices from the moment you enter a world (8 ms per tick, 20 ms per frame if a screen opens first) instead of all at once on the first frame: with many mods that call went past 80 ms, and Horizon stops a mod at 100 ms. Thanks to **@igoriv91** (PR #3).
+- `/jei recipe <item>`, `/jei uses <item>` and `/jei bookmark <item>` commands (e.g. `minecraft:crafting_table`) so other mods (quest books, guides, terminals) can open JEI recipes/uses or toggle bookmarks for the player running them; the recipe view opens over any screen. Thanks to **@Simopich** (PR #4).
 
 **0.5.1**
 - Credits: the Horizon port is now credited to **Dinorap4009** / Hark (authors: mezz, Dinorap4009, Hark), the same person formerly credited as "ckris Gamer" (account redere1234).
